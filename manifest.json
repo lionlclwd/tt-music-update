@@ -2,26 +2,27 @@
   "schemaVersion": 1,
   "appId": "com.ttmusic.app",
   "channel": "stable",
-  "version": "1.2.14",
-  "buildNumber": 35,
+  "version": "1.2.15",
+  "buildNumber": 36,
   "minimumSupportedVersion": "",
   "minimumSupportedBuildNumber": 0,
   "mandatory": false,
   "rollout": {
     "percentage": 100,
-    "salt": "com.ttmusic.app:35"
+    "salt": "com.ttmusic.app:36"
   },
-  "publishedAt": "2026-11-27T08:27:41.889026Z",
-  "title": "TT MUSIC 1.2.14",
+  "publishedAt": "2026-12-01T00:35:01.173185Z",
+  "title": "TT MUSIC 1.2.15",
   "releaseNotes": [
-    "更新 AI 伙伴的待机、思考与办公动作，失败时显示数字错误码。"
+    "更新播放队列的封面卡片、歌词显示与播放控制。",
+    "优化艺人详情页的曲目加载与预览缓存。"
   ],
   "platforms": {
     "windows-x64": {
-      "url": "https://github.com/lionlclwd/tt-music-update/releases/download/v1.2.14/TT-MUSIC-Setup-1.2.14.exe",
-      "sha256": "3df0e0d0c643722ff9b7c32cf5db5148ea96ebde5752b784d9b2aa7b1538dd38",
-      "fileName": "TT-MUSIC-Setup-1.2.14.exe",
-      "sizeBytes": 335574558,
+      "url": "https://github.com/lionlclwd/tt-music-update/releases/download/v1.2.15/TT-MUSIC-Setup-1.2.15.exe",
+      "sha256": "c6f2f0f5a5c6bc1d9b118a78fef0c3f754a6625a3715616cd8a872360e001e71",
+      "fileName": "TT-MUSIC-Setup-1.2.15.exe",
+      "sizeBytes": 475689141,
       "storeUrl": "",
       "installArguments": [],
       "exitAppAfterLaunch": true

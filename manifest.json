@@ -2,27 +2,28 @@
   "schemaVersion": 1,
   "appId": "com.ttmusic.app",
   "channel": "stable",
-  "version": "1.2.15",
-  "buildNumber": 36,
+  "version": "1.2.16",
+  "buildNumber": 37,
   "minimumSupportedVersion": "",
   "minimumSupportedBuildNumber": 0,
   "mandatory": false,
   "rollout": {
     "percentage": 100,
-    "salt": "com.ttmusic.app:36"
+    "salt": "com.ttmusic.app:37"
   },
-  "publishedAt": "2026-12-01T00:35:01.173185Z",
-  "title": "TT MUSIC 1.2.15",
+  "publishedAt": "2026-12-02T15:24:49.867685Z",
+  "title": "TT MUSIC 1.2.16",
   "releaseNotes": [
-    "更新播放队列的封面卡片、歌词显示与播放控制。",
-    "优化艺人详情页的曲目加载与预览缓存。"
+    "从平台推荐或播放页打开专辑时，会进入当前音乐平台对应的版本。",
+    "改进艺人参与作品列表、曲库搜索和服务器登录恢复。",
+    "优化网易云首页推荐、播客整章字幕和无歌词时的播放页。"
   ],
   "platforms": {
     "windows-x64": {
-      "url": "https://github.com/lionlclwd/tt-music-update/releases/download/v1.2.15/TT-MUSIC-Setup-1.2.15.exe",
-      "sha256": "c6f2f0f5a5c6bc1d9b118a78fef0c3f754a6625a3715616cd8a872360e001e71",
-      "fileName": "TT-MUSIC-Setup-1.2.15.exe",
-      "sizeBytes": 475689141,
+      "url": "https://github.com/lionlclwd/tt-music-update/releases/download/v1.2.16/TT-MUSIC-Setup-1.2.16.exe",
+      "sha256": "dd05cee20d8984faa3d7a67b36b1d39736f701c26981a0e96414115919918020",
+      "fileName": "TT-MUSIC-Setup-1.2.16.exe",
+      "sizeBytes": 472071089,
       "storeUrl": "",
       "installArguments": [],
       "exitAppAfterLaunch": true

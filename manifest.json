@@ -2,28 +2,30 @@
   "schemaVersion": 1,
   "appId": "com.ttmusic.app",
   "channel": "stable",
-  "version": "1.2.16",
-  "buildNumber": 37,
+  "version": "1.2.17",
+  "buildNumber": 38,
   "minimumSupportedVersion": "",
   "minimumSupportedBuildNumber": 0,
   "mandatory": false,
   "rollout": {
     "percentage": 100,
-    "salt": "com.ttmusic.app:37"
+    "salt": "com.ttmusic.app:38"
   },
-  "publishedAt": "2026-12-02T15:24:49.867685Z",
-  "title": "TT MUSIC 1.2.16",
+  "publishedAt": "2026-12-07T12:00:14.750097Z",
+  "title": "TT MUSIC 1.2.17",
   "releaseNotes": [
-    "从平台推荐或播放页打开专辑时，会进入当前音乐平台对应的版本。",
-    "改进艺人参与作品列表、曲库搜索和服务器登录恢复。",
-    "优化网易云首页推荐、播客整章字幕和无歌词时的播放页。"
+    "新增液态黑胶样式、亮片效果与外观调节，改进黑胶播放页的呈现。",
+    "完善 QQ、网易云、酷狗、Spotify 等平台首页横向内容栏和完整目录入口。",
+    "优化音乐流派分类浏览、详情导航和媒体卡片交互。",
+    "统一账号切换加载界面，改善弹窗布局、失败重试与页面交接。",
+    "改进服务器歌词读取、录音版本匹配与快速切歌时的歌词一致性。"
   ],
   "platforms": {
     "windows-x64": {
-      "url": "https://github.com/lionlclwd/tt-music-update/releases/download/v1.2.16/TT-MUSIC-Setup-1.2.16.exe",
-      "sha256": "dd05cee20d8984faa3d7a67b36b1d39736f701c26981a0e96414115919918020",
-      "fileName": "TT-MUSIC-Setup-1.2.16.exe",
-      "sizeBytes": 472071089,
+      "url": "https://github.com/lionlclwd/tt-music-update/releases/download/v1.2.17/TT-MUSIC-Setup-1.2.17.exe",
+      "sha256": "06816b601e06dbaf071c3b34246478c4ebb2512f0ef2d725ee996d375c3649ea",
+      "fileName": "TT-MUSIC-Setup-1.2.17.exe",
+      "sizeBytes": 502592161,
       "storeUrl": "",
       "installArguments": [],
       "exitAppAfterLaunch": true

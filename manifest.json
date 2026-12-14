@@ -2,27 +2,27 @@
   "schemaVersion": 1,
   "appId": "com.ttmusic.app",
   "channel": "stable",
-  "version": "2.0.0",
-  "buildNumber": 39,
+  "version": "2.0.1",
+  "buildNumber": 40,
   "minimumSupportedVersion": "",
   "minimumSupportedBuildNumber": 0,
   "mandatory": false,
   "rollout": {
     "percentage": 100,
-    "salt": "com.ttmusic.app:39"
+    "salt": "com.ttmusic.app:40"
   },
-  "publishedAt": "2026-12-13T16:30:21.189143Z",
-  "title": "TT MUSIC 2.0.0",
+  "publishedAt": "2026-12-14T13:11:39.207618Z",
+  "title": "TT MUSIC 2.0.1",
   "releaseNotes": [
-    "修复官方服务端歌曲的 AutoMix 选路，满足节拍条件时触发对拍衔接。",
-    "优化切歌时的混响下沉、低频交接和鼓击力度。"
+    "优化首页 AI 工作台导航、任务入口与平台曲库状态同步。",
+    "改进首页侧栏和播放器面板切换时的状态恢复。"
   ],
   "platforms": {
     "windows-x64": {
-      "url": "https://github.com/lionlclwd/tt-music-update/releases/download/v2.0.0/TT-MUSIC-Setup-2.0.0.exe",
-      "sha256": "d64a897b9ba0cf6a40804542497b6f36adbb240d92a59b21bee389b97725f016",
-      "fileName": "TT-MUSIC-Setup-2.0.0.exe",
-      "sizeBytes": 480994797,
+      "url": "https://github.com/lionlclwd/tt-music-update/releases/download/v2.0.1/TT-MUSIC-Setup-2.0.1.exe",
+      "sha256": "3dd120004d91681135137f74fb264528b1ebc6ab6b1834d214602ac587209a75",
+      "fileName": "TT-MUSIC-Setup-2.0.1.exe",
+      "sizeBytes": 449030017,
       "storeUrl": "",
       "installArguments": [],
       "exitAppAfterLaunch": true

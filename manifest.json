@@ -2,29 +2,26 @@
   "schemaVersion": 1,
   "appId": "com.ttmusic.app",
   "channel": "stable",
-  "version": "2.0.2",
-  "buildNumber": 41,
+  "version": "2.0.3",
+  "buildNumber": 42,
   "minimumSupportedVersion": "",
   "minimumSupportedBuildNumber": 0,
   "mandatory": false,
   "rollout": {
     "percentage": 100,
-    "salt": "com.ttmusic.app:41"
+    "salt": "com.ttmusic.app:42"
   },
-  "publishedAt": "2026-12-19T09:37:51.201Z",
-  "title": "TT MUSIC 2.0.2",
+  "publishedAt": "2026-12-19T13:43:10.555931Z",
+  "title": "TT MUSIC 2.0.3",
   "releaseNotes": [
-    "改进 QQ 音乐专区、Artist 音乐库、在线曲目检索与榜单播放匹配。",
-    "优化 Spotify Canvas、Apple Music 与酷狗等平台目录和媒体播放体验。",
-    "提升语音作品播放、DJ 自动混音衔接、歌词展示及个人资料加载稳定性。",
-    "新增 Folia 演唱会互动场景与沉浸式播放器功能。"
+    "主页内容与桌面歌词体验改进，Folia 演出场景更新"
   ],
   "platforms": {
     "windows-x64": {
-      "url": "https://github.com/lionlclwd/tt-music-update/releases/download/v2.0.2/TT-MUSIC-Setup-2.0.2.exe",
-      "sha256": "097f107992c21b4d4aaf31f89b9814ae6e49d89ab622f39922d525761b648443",
-      "fileName": "TT-MUSIC-Setup-2.0.2.exe",
-      "sizeBytes": 654994089,
+      "url": "https://github.com/lionlclwd/tt-music-update/releases/download/v2.0.3/TT-MUSIC-Setup-2.0.3.exe",
+      "sha256": "71e7bc2533cf4c89ca0ee257774620e40b8fcc6e23c284ac96b1f4b7cc1bb9a1",
+      "fileName": "TT-MUSIC-Setup-2.0.3.exe",
+      "sizeBytes": 655145961,
       "storeUrl": "",
       "installArguments": [],
       "exitAppAfterLaunch": true

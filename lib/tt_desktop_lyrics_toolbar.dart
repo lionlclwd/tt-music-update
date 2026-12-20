@@ -1,8 +1,65 @@
+import 'tt_dj_visuals.dart';
 import 'package:flutter/material.dart';
 
+import 'tt_desktop_lyrics_metrics.dart';
 import 'tt_icons.dart';
 import 'tt_tooltip.dart';
 import 'tv_components.dart';
+
+class TTDesktopLyricsWindowFrame extends StatelessWidget {
+  const TTDesktopLyricsWindowFrame({
+    super.key,
+    required this.lyrics,
+    required this.controls,
+    required this.controlsVisible,
+    this.interactionLayers = const [],
+    this.resizeHandles = const [],
+  });
+
+  final Widget lyrics;
+  final Widget? controls;
+  final bool controlsVisible;
+  final List<Widget> interactionLayers;
+  final List<Widget> resizeHandles;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: <Widget>[
+        Positioned.fill(
+          top: controls == null
+              ? 0
+              : TTDesktopLyricsMetrics.toolbarReservedHeight,
+          child: ClipRect(child: lyrics),
+        ),
+        ...interactionLayers,
+        if (controls != null)
+          Positioned(
+            left: 8,
+            right: 8,
+            top: TTDesktopLyricsMetrics.toolbarTop,
+            height: TTDesktopLyricsMetrics.toolbarButtonExtent,
+            child: IgnorePointer(
+              ignoring: !controlsVisible,
+              child: AnimatedSlide(
+                offset: controlsVisible ? Offset.zero : const Offset(0, -0.22),
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                child: AnimatedOpacity(
+                  opacity: controlsVisible ? 1.0 : 0.0,
+                  duration: const Duration(milliseconds: 150),
+                  curve: Curves.easeOut,
+                  child: Align(alignment: Alignment.center, child: controls),
+                ),
+              ),
+            ),
+          ),
+        ...resizeHandles,
+      ],
+    );
+  }
+}
 
 /// 桌面歌词悬浮控制条。
 ///
@@ -22,6 +79,8 @@ class TTDesktopLyricsToolbar extends StatelessWidget {
   const TTDesktopLyricsToolbar({
     super.key,
     required this.playing,
+    this.djEnabled,
+    this.transitionStatus,
     required this.offsetMs,
     required this.offsetLimitMs,
     required this.onOpenPlayer,
@@ -35,6 +94,8 @@ class TTDesktopLyricsToolbar extends StatelessWidget {
   });
 
   final bool playing;
+  final bool? djEnabled;
+  final TTDjEdgeStatus? transitionStatus;
   final int offsetMs;
   final int offsetLimitMs;
   final VoidCallback onOpenPlayer;
@@ -50,7 +111,7 @@ class TTDesktopLyricsToolbar extends StatelessWidget {
   static const int offsetStepMs = 500;
 
   /// 图标按钮命中区边长。
-  static const double buttonExtent = 30;
+  static const double buttonExtent = TTDesktopLyricsMetrics.toolbarButtonExtent;
 
   /// 偏移文字按钮命中区宽度。
   static const double offsetButtonWidth = 38;
@@ -68,7 +129,8 @@ class TTDesktopLyricsToolbar extends StatelessWidget {
     Shadow(color: Color(0x99000000), blurRadius: 4),
   ];
 
-  static Key buttonKey(String id) => ValueKey<String>('desktopLyricsToolbar.$id');
+  static Key buttonKey(String id) =>
+      ValueKey<String>('desktopLyricsToolbar.$id');
 
   @override
   Widget build(BuildContext context) {
@@ -150,6 +212,8 @@ class TTDesktopLyricsToolbar extends StatelessWidget {
   }) {
     return TTDesktopLyricsIconButton(
       key: buttonKey(id),
+      djEnabled: djEnabled,
+      transitionStatus: transitionStatus,
       icon: icon,
       tooltip: tooltip,
       size: size,
@@ -167,12 +231,16 @@ class TTDesktopLyricsIconButton extends StatelessWidget {
     required this.tooltip,
     required this.onTap,
     this.size = TTDesktopLyricsToolbar.iconSize,
+    this.djEnabled,
+    this.transitionStatus,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
   final double size;
+  final bool? djEnabled;
+  final TTDjEdgeStatus? transitionStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -187,7 +255,7 @@ class TTDesktopLyricsIconButton extends StatelessWidget {
         child: SizedBox.square(
           dimension: TTDesktopLyricsToolbar.buttonExtent,
           child: Center(
-            child: Icon(
+            child: TTPlaybackGlyph(
               icon,
               size: size,
               color: TTDesktopLyricsToolbar.foreground,
@@ -228,7 +296,11 @@ class _OffsetButton extends StatelessWidget {
         : currentMs <= -limitMs;
     final String label = '${deltaMs > 0 ? '+' : '-'}${_seconds(deltaMs)}s';
     final String currentLabel =
-        '${currentMs > 0 ? '+' : currentMs < 0 ? '-' : ''}${_seconds(currentMs)}s';
+        '${currentMs > 0
+            ? '+'
+            : currentMs < 0
+            ? '-'
+            : ''}${_seconds(currentMs)}s';
     final TextStyle base =
         Theme.of(context).textTheme.labelMedium ?? const TextStyle();
     return TTTooltip(
@@ -242,9 +314,8 @@ class _OffsetButton extends StatelessWidget {
         isLight: false,
         enabled: !exhausted,
         semanticLabel: label,
-        onTap: () => onOffset(
-          (currentMs + deltaMs).clamp(-limitMs, limitMs).toInt(),
-        ),
+        onTap: () =>
+            onOffset((currentMs + deltaMs).clamp(-limitMs, limitMs).toInt()),
         child: SizedBox(
           width: TTDesktopLyricsToolbar.offsetButtonWidth,
           height: TTDesktopLyricsToolbar.buttonExtent,
@@ -259,9 +330,7 @@ class _OffsetButton extends StatelessWidget {
                 height: 1.0,
                 fontWeight: FontWeight.w700,
                 letterSpacing: -0.3,
-                fontFeatures: const <FontFeature>[
-                  FontFeature.tabularFigures(),
-                ],
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
                 color: exhausted
                     ? TTDesktopLyricsToolbar.disabledForeground
                     : TTDesktopLyricsToolbar.foreground,

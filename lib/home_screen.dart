@@ -18,9 +18,14 @@ import 'tt_playlist_loading_view.dart';
 import 'tt_tooltip.dart';
 import 'library_sync_policy.dart';
 import 'package:flutter/material.dart';
+import 'tt_silent_recovery.dart';
+import 'tt_control_feedback.dart' show kTTControlFeedbackDuration;
+import 'tt_official_release_date.dart' show ttOfficialReleaseDay;
+import 'tt_top_bar_button.dart';
 import 'artist_cached_image.dart';
 import 'package:file_picker/file_picker.dart';
 import 'tt_playlist_transfer_dialog.dart';
+import 'tt_library_import_prompt.dart';
 import 'package:flutter/rendering.dart'
     show ScrollDirection, RenderProxyBox, PaintingContext;
 import 'dart:collection';
@@ -28,7 +33,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:ui';
 import 'dart:math' as math;
 import 'dart:async';
 import 'package:flutter/foundation.dart';
@@ -45,16 +49,26 @@ import 'syno_sync_engine.dart';
 import 'exit_confirm_wrapper.dart';
 import 'tv_components.dart';
 import 'music_api.dart';
+import 'tt_platform_session.dart';
+import 'tt_music_platform.dart';
+import 'tt_spoken_pages.dart';
+import 'tt_home_category_bar.dart';
+import 'tt_home_category_view.dart';
+import 'tt_platform_discover_view.dart';
+import 'package:url_launcher/url_launcher.dart' as official_links;
+import 'tt_home_content_filter.dart';
+import 'tt_home_following_page.dart';
 import 'music_memory_scope.dart';
 import 'artist_avatar_service.dart';
 import 'syno_api.dart';
 import 'syno_library_probe.dart';
 import 'emby_api.dart';
-import 'emby_library_contract.dart';
+import 'tt_server_recent_albums.dart';
 import 'navidrome_api.dart';
 
 import 'artist_screen.dart';
 import 'artist_navigation.dart';
+import 'tt_artist_credits.dart';
 import 'tt_player.dart';
 import 'tt_favorite_state.dart';
 import 'tt_debug_probe.dart';
@@ -68,6 +82,7 @@ import 'interactive_cover_play_button.dart';
 import 'tt_album_playback_identity.dart';
 
 import 'tt_library_management_page.dart';
+import 'tt_library_facets.dart';
 import 'tt_playlist_create_dialog.dart';
 import 'playlist_action_helper.dart';
 import 'tt_home_recently_played.dart';
@@ -82,7 +97,7 @@ import 'tt_desktop_lyrics_host.dart';
 import 'tt_desktop_lyrics_settings_screen.dart';
 import 'login_screen.dart';
 import 'tt_root_stage_shell.dart';
-import 'animated_liquid_background.dart';
+import 'tt_theme_background.dart';
 import 'tt_boot_background_guard.dart';
 import 'tt_service_bootstrap.dart';
 import 'tt_home_loading_chrome.dart';
@@ -98,8 +113,29 @@ import 'all_songs_screen.dart';
 import 'all_albums_screen.dart';
 
 import 'mv_drawer.dart';
+import 'mv_lyric_card.dart';
+import 'mv_player_screen.dart';
+import 'tt_mv_card.dart';
 import 'lyric_screen.dart';
 import 'tt_mv_lyrics_route.dart';
+import 'tt_ai_chat_page.dart';
+import 'tt_ai_workspace.dart';
+import 'tt_ai_workbench.dart';
+import 'tt_flat_interaction.dart';
+import 'tt_ai_player_access.dart';
+import 'tt_ai_mcp_host.dart';
+import 'tt_ai_app_access.dart' show TTAiAppAccess;
+import 'tt_settings_destination.dart';
+import 'tt_desktop_player_host.dart';
+import 'tt_desktop_player_model.dart';
+import 'tt_playback_theme_gallery.dart';
+import 'tt_network_music_download.dart' show showTTNetworkMusicDownloadDialog;
+import 'tt_share_helper.dart';
+import 'song_detail_editor.dart' show SongDetailEditor;
+import 'storage_settings_screen.dart';
+import 'main.dart' show NowPlayingScreen;
+import 'package:window_manager/window_manager.dart' show windowManager;
+import 'tt_ai_config.dart' show TTAiException;
 import 'history_drawer.dart';
 import 'global_mini_player.dart';
 import 'unified_progress_bar.dart'
@@ -112,6 +148,7 @@ import 'artist_updates_screen.dart';
 import 'streaming_platform_manager.dart';
 import 'linked_playlist_service.dart';
 import 'tt_home_playlist_projection.dart';
+import 'tt_playlist_creator.dart';
 import 'tt_network_playlist_library.dart';
 import 'tt_network_playlist_save_button.dart';
 import 'tt_network_playlist_card.dart';
@@ -119,6 +156,7 @@ import 'tt_network_playlist_artwork.dart';
 import 'tt_playlist_session_snapshot.dart';
 import 'netease_playlist_service.dart';
 import 'tt_netease_featured_controller.dart';
+import 'tt_queue_fm_session.dart';
 import 'tt_netease_featured_widgets.dart';
 import 'tt_netease_featured_page.dart';
 import 'search_api_services.dart';
@@ -137,7 +175,7 @@ import 'tt_global_artwork_theme.dart';
 import 'tt_artwork_color_scope.dart';
 import 'tt_horizontal_rail.dart';
 import 'tt_home_media_card.dart';
-import 'tt_media_card_press_feedback.dart';
+import 'tt_home_playlist_card.dart';
 import 'tt_home_recent_card.dart';
 import 'tt_home_most_played.dart';
 import 'tt_daily_mix.dart';
@@ -150,6 +188,7 @@ import 'tt_home_browse_page.dart';
 import 'tt_home_charts_browse_page.dart';
 import 'tt_home_greeting.dart';
 import 'tt_home_for_you_mv_section.dart';
+import 'tt_home_for_you_card.dart';
 import 'tt_pinned_shortcuts.dart';
 import 'tt_corner_radius.dart';
 import 'tt_module_layout.dart';
@@ -164,6 +203,8 @@ part 'home_screen_parts/home_favorite_songs.dart';
 part 'home_screen_parts/home_browse.dart';
 part 'home_screen_parts/home_recent_playback.dart';
 part 'home_screen_parts/home_network_playlists.dart';
+part 'home_screen_parts/home_platform_sections.dart';
+part 'home_screen_parts/home_spoken.dart';
 part 'home_screen_parts/home_featured_release.dart';
 part 'home_screen_parts/home_daily_mixes.dart';
 part 'home_screen_parts/home_netease_featured.dart';
@@ -231,6 +272,22 @@ class _TTStableNestedNavigatorHost extends StatelessWidget {
   }
 }
 
+// A direct Navigator.pop from the embedded page should go back in the main
+// history, just like the top bar. The tab's only route owns all live chats.
+class _AiTabRoute extends TTPageRoute<dynamic> {
+  _AiTabRoute({required this.onBack, required super.pageBuilder})
+    : super(settings: const RouteSettings(name: TTAiChatPage.routeName));
+
+  final VoidCallback onBack;
+
+  @override
+  bool didPop(dynamic result) {
+    if (willHandlePopInternally) return super.didPop(result);
+    scheduleMicrotask(onBack);
+    return false;
+  }
+}
+
 // ============================================================================
 // 主页专辑歌曲快照缓存
 // ----------------------------------------------------------------------------
@@ -282,7 +339,6 @@ String _ttResolveLinkedPlaylistCoverUrl(Map<String, String> playlist) {
   }
   return raw;
 }
-
 
 // ============================================================================
 // 主页局部卡片门禁
@@ -425,6 +481,7 @@ class HomeScreen extends StatefulWidget {
   /// 手动登录已经在 LoginScreen 完成真实网络鉴权时设为 true。
   /// 冷启动默认 false，主页读取保存的凭证后静默恢复会话。
   final bool sessionAlreadyAuthenticated;
+  final TTPlatformSession? platformAccount;
 
   /// 独立本地播放模式。
   ///
@@ -439,6 +496,7 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({
     Key? key,
     this.sessionAlreadyAuthenticated = false,
+    this.platformAccount,
     this.localPlaybackMode = false,
     this.initialLocalFiles = const <String>[],
   }) : super(key: key);
@@ -453,6 +511,7 @@ class _HomeScreenState extends State<HomeScreen>
   // Only route-dependent chrome listens here. Repeated notifications for the
   // same navigation transaction are coalesced by record equality.
   final _lyricsContentExpanded = ValueNotifier<bool>(false);
+  final _mvLyricsPreviewKey = GlobalKey(debugLabel: 'mv-lyrics-preview');
   TTMvLyricsRoute<dynamic>? _mvLyricsRoute;
   final _navigationChrome = ValueNotifier<(int, bool, bool, String?, bool)>((
     0,
@@ -538,6 +597,12 @@ class _HomeScreenState extends State<HomeScreen>
 
   static const String _homeTabPreferenceKey = 'tt_home_last_tab_v1';
   int _currentTabIndex = 0;
+  static const _aiTab = 2;
+  final _aiAccountRevision = ValueNotifier(0);
+  TTPlatformSession? _publicSpokenSession;
+  final _homeCategory = ValueNotifier(
+    const TTHomeSelection(TTHomeCategory.all),
+  );
   bool _homeTabRestored = false;
   late TTHomeChromeSnapshot _startupChrome;
   bool _startupChromePending = true;
@@ -558,13 +623,21 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Widget _buildRightActionPanel(bool isLight, {double? maxWidth}) {
-    if (!_batchPanel.visible.value)
-      return TTGlobalQueuePanel(
+    if (!_batchPanel.visible.value) {
+      return _withPageBottomSpace(
+        TTGlobalQueuePanel(
         isLight: isLight,
         active: true,
         maxWidth: maxWidth,
+          onHome: () {
+            _closeGlobalQueuePanelOnly();
+            _selectTopLevelTab(0);
+          },
         onClose: _closeGlobalQueuePanelOnly,
+        ),
+        true,
       );
+    }
     return ListenableBuilder(
       listenable: _batchPanel,
       builder: (context, _) {
@@ -590,11 +663,84 @@ class _HomeScreenState extends State<HomeScreen>
   // 主页卡片拖拽入库：是否为承接落区而临时揭示了音乐库侧栏，以及本次拖拽是否
   // 已成功落下（决定拖拽结束后收回还是保留侧栏）。
   bool _homeCardDragAutoRevealedHistory = false;
+  Widget? _aiWorkspaceRail;
+  Route<dynamic>? _aiWorkspaceVisit;
+  bool _expandAiRail() {
+    if (!mounted ||
+        _activeNestedRouteName != TTAiChatPage.routeName ||
+        MediaQuery.sizeOf(context).width < 800) {
+      return false;
+    }
+    _toggleHistoryScale(true);
+    return true;
+  }
+
+  void _setAiWorkspaceRail(Widget? rail) {
+    final history = GlobalHistoryManager.instance;
+    if (!mounted ||
+        _activeNestedRouteName != TTAiChatPage.routeName ||
+        !history.isCurrentDrawerHost(_historyDrawerHostOwner))
+      return;
+    setState(() => _aiWorkspaceRail = rail);
+    history.setShowHistoryDrawer(rail != null);
+  }
+
+  TTAiWorkbench? _aiDesk;
+  final _aiDesks = <TTAiWorkbench>{};
+  bool? _deskPreferredOpen;
+  bool _deskFull = false;
+  int _deskIntentRevision = 0;
+
+  void _showAiDesk(TTAiWorkbench desk) {
+    if (!mounted ||
+        !desk.live ||
+        _activeNestedRouteName != TTAiChatPage.routeName)
+      return;
+    desk.expanded = true;
+    _selectAiDesk(desk);
+  }
+
+  void _selectAiDesk(TTAiWorkbench? desk) {
+    if (!mounted || _activeNestedRouteName != TTAiChatPage.routeName) return;
+    ++_deskIntentRevision;
+    if (desk != null && desk.live && _aiDesks.add(desk)) {
+      desk.runtime.lifetime.whenCancelled.then((_) {
+        if (!mounted || !_aiDesks.remove(desk)) return;
+        setState(() {
+          if (identical(_aiDesk, desk)) {
+            _aiDesk = null;
+            _deskPreferredOpen = false;
+            _deskFull = false;
+          }
+        });
+      });
+    }
+    setState(() {
+      _aiDesk = desk?.live == true ? desk : null;
+      _deskPreferredOpen = _aiDesk?.expanded ?? false;
+      _deskFull = _aiDesk?.fullscreen ?? false;
+    });
+  }
+
+  void _collapseAiDesk() {
+    if (!mounted || _activeNestedRouteName != TTAiChatPage.routeName) return;
+    ++_deskIntentRevision;
+    if (_deskPreferredOpen != false)
+      setState(() {
+        _aiDesk?.expanded = false;
+        _aiDesk?.fullscreen = false;
+        _deskPreferredOpen = false;
+        _deskFull = false;
+      });
+  }
+
   bool _homeCardDragDidAccept = false;
   DateTime _lastHistoryToggleAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   final GlobalKey<NavigatorState> _homeNavKey = GlobalKey<NavigatorState>();
   final GlobalKey<NavigatorState> _searchNavKey = GlobalKey<NavigatorState>();
+  final _aiNavKey = GlobalKey<NavigatorState>();
+  late final TTNavigationObserver _aiNavObserver;
   late final TTNavigationObserver _homeNavObserver;
   late final TTHomeReturnScrollObserver _homeReturnScrollObserver;
   PageRoute<dynamic>? _homeRootRoute;
@@ -613,6 +759,7 @@ class _HomeScreenState extends State<HomeScreen>
       TTNestedRouteObserver();
   final TTNestedRouteObserver _searchDetailRouteObserver =
       TTNestedRouteObserver();
+  final _aiDetailRouteObserver = TTNestedRouteObserver();
 
   // ==========================================================================
   // 商业级页面刷新隔离
@@ -632,8 +779,10 @@ class _HomeScreenState extends State<HomeScreen>
     _libraryDataUpdateTrigger,
     _homeInteractionLockedSignal,
     TTPlayer.instance.favoriteUpdateTrigger,
+    if (widget.platformAccount != null) widget.platformAccount!.homeSections,
   ]);
   final ValueNotifier<int> _libraryDataUpdateTrigger = ValueNotifier<int>(0);
+  final Map<String, ScrollController> _platformSectionScrolls = {};
 
   // 艺人头像只刷新“当红艺人”区块，不能再通过 setState 重建主页根 Stack、
   // 三个 Navigator、动态背景、抽屉、播放器和全部 Sliver。
@@ -1007,7 +1156,7 @@ class _HomeScreenState extends State<HomeScreen>
   String _lastAppliedEmbyPresentationSignature = '';
   String _lastAppliedEmbyCollectionSignature = '';
 
-  MusicAPI get currentAPI => _api ?? SynologyAPI();
+  MusicAPI get currentAPI => widget.platformAccount ?? _api ?? SynologyAPI();
 
   String _accountScopedCachePrefix(MusicAPI api) {
     // V2 作用域必须同时包含服务类型、服务器地址和账号。
@@ -1029,6 +1178,11 @@ class _HomeScreenState extends State<HomeScreen>
     false,
   );
   Timer? _homeScrollIdleTimer;
+  Timer? _platformHomeRefreshTimer;
+  int _platformFavoriteRevision = 0;
+  bool _platformFavoriteRefreshPending = false;
+  static const _likedRoute = 'AllSongsScreen_TT_Liked';
+  ({int revision, int epoch, Future<void> read})? _likedRefresh;
 
   // 专辑歌曲只标准化一次，避免热门专辑卡片滚动时反复复制 Map/List。
   final Expando<_TTHomeAlbumSongsCacheEntry> _homeAlbumSongsCache =
@@ -1265,6 +1419,22 @@ class _HomeScreenState extends State<HomeScreen>
     _libraryDataUpdateTrigger.value = _libraryDataUpdateTrigger.value + 1;
   }
 
+  void _publishNetworkLibrary(
+    LegacyData data,
+    TTHomeLibrarySnapshot prepared,
+    String authFingerprint,
+  ) {
+    nasSongs = prepared.songs;
+    nasAlbums = data.albums;
+    TTPlayer.instance.globalSongs = nasSongs;
+    _nasSongIndex = prepared.index;
+    _localLibraryPassFinished = true;
+    _lastAppliedLocalPresentationSignature = data.orderedPresentationSignature;
+    _lastAppliedLocalAuthFingerprint = authFingerprint;
+    _libraryGateBadge = '${nasSongs.length} 首';
+    _notifyAllDataChanged();
+  }
+
   /// 商业级主页状态提交。
   ///
   /// 曲库、专辑和歌单已经由三个独立 ValueNotifier 驱动内嵌页面，不需要每次
@@ -1318,10 +1488,10 @@ class _HomeScreenState extends State<HomeScreen>
           <String, List<Map<String, String>>>{};
       for (final Map<String, String> song in nasSongs) {
         final String rawArtist = TTAudioStationAlbumMerge.trackArtistOf(song);
-        final List<String> artists = TTAudioStationAlbumMerge.artistNamesOf(
-          rawArtist,
-          includeCombined: false,
-        );
+        final artists = widget.platformAccount == null
+            ? TTAudioStationAlbumMerge.artistNamesOf(rawArtist, includeCombined: false)
+            : TTArtistCredits.forSong(song, fallback: rawArtist)
+                .map((credit) => credit.name).toSet();
 
         for (final String artist in artists) {
           final String normalized =
@@ -1329,12 +1499,14 @@ class _HomeScreenState extends State<HomeScreen>
           if (normalized.isEmpty || normalized == 'various artists') continue;
           artistCounts[artist] = (artistCounts[artist] ?? 0) + 1;
           (artistSongs[artist] ??= <Map<String, String>>[]).add(song);
-          final String cover =
-              (_isLocalPlaybackMode
-                      ? (song['coverPath'] ?? song['coverUrl'] ?? '')
-                      : (song['coverUrl'] ?? song['coverPath'] ?? ''))
-                  .trim();
-          if (cover.isNotEmpty) artistCovers.putIfAbsent(artist, () => cover);
+        }
+        final cover = TTSongArtwork.resolveUrl(song);
+        if (cover.isNotEmpty) {
+          for (final artist in TTAudioStationAlbumMerge.artistsForSongCover(
+            song,
+          )) {
+            artistCovers.putIfAbsent(artist, () => cover);
+          }
         }
       }
       final List<String> sortedArtists =
@@ -1445,6 +1617,9 @@ class _HomeScreenState extends State<HomeScreen>
         history.sidebarScale.value == TTCollectionSidebarScale.expanded &&
         _sidePanelsNeedCompaction) {
       // Close through the media owner so hidden MV work cannot resume later.
+      if (_activeNestedRouteName == TTAiChatPage.routeName) {
+        _collapseAiDesk();
+      }
       GlobalMvManager.instance.setShowMvDrawer(false);
     }
     _onSideDrawerLayoutChanged();
@@ -1677,6 +1852,49 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void initState() {
     super.initState();
+    unawaited(TTAiAppNavigation.mcp.value?.stop());
+    TTAiAppNavigation.owner = this;
+    TTAiAppNavigation.localMode = _isLocalPlaybackMode;
+    TTAiAppNavigation.open = _openAiApplicationPage;
+    TTAiAppNavigation.openPlaylist = (playlist, cancellation) async {
+      final session = _buildCurrentSessionIdentity();
+      await _focusAiDestination();
+      cancellation.check();
+      if (!mounted || session != _buildCurrentSessionIdentity()) {
+        throw const TTAiException('账号或服务已切换，未打开歌单。');
+      }
+      await _openHomePlaylist(context, playlist);
+    };
+    TTAiAppNavigation.availablePages = _aiAvailablePages;
+    TTAiAppNavigation.createPlaylist = (name) async {
+      if (!mounted ||
+          _creatingSidebarPlaylist ||
+          _isLocalPlaybackMode ||
+          !_ensureHomeInteractive(toast: false))
+        return false;
+      final api = currentAPI;
+      if (!api.capabilities.canCreatePlaylist) return false;
+      _creatingSidebarPlaylist = true;
+      try {
+        return await _submitSidebarPlaylist(
+              api,
+              _buildCurrentSessionIdentity(),
+              TTPlaylistDraft(name: name),
+            ) ==
+            null;
+      } finally {
+        _creatingSidebarPlaylist = false;
+      }
+    };
+    TTAiAppNavigation.songWorkflow = _openAiSongWorkflow;
+    TTAiAppNavigation.addToPlaylist = (song, playlist) async {
+      if (!mounted || !_ensureHomeInteractive(toast: false)) return false;
+      return PlaylistActionHelper.addToPlaylist(
+        context,
+        song: song,
+        playlist: playlist,
+      );
+    };
     _batchPanel.visible.addListener(_onBatchPanelVisibilityChanged);
     TTDesktopLyricsHost.instance.settingsRequests.addListener(
       _openDesktopLyricsSettingsFromSatellite,
@@ -1769,6 +1987,7 @@ class _HomeScreenState extends State<HomeScreen>
     );
     _homeNavObserver = _navigationHistory.observerFor(0);
     _searchNavObserver = _navigationHistory.observerFor(1);
+    _aiNavObserver = _navigationHistory.observerFor(_aiTab);
     _homeReturnScrollObserver = TTHomeReturnScrollObserver(
       onReturnToHome: _scrollHomeToTop,
       onLeaveHome: _homeScrollToTopAnimation.cancel,
@@ -1803,6 +2022,7 @@ class _HomeScreenState extends State<HomeScreen>
     // 外接平台/API 桥接属于全局网络扩展能力，不属于 Synology / Emby /
     // Navidrome 账号曲库。无论进入在线主页还是本地主页，都建立同一套监听与
     // 串行同步桥；本地模式仍只把本机歌曲写入 nasSongs/globalSongs。
+    if (widget.platformAccount == null) {
     LinkedPlaylistService.instance.playlistsNotifier.addListener(
       _onLinkedPlaylistsChanged,
     );
@@ -1839,7 +2059,32 @@ class _HomeScreenState extends State<HomeScreen>
         },
       );
     });
-
+    } else {
+      if (widget.platformAccount!.platform.isSpokenOnlyHome) {
+        _homeCategory.value = const TTHomeSelection(TTHomeCategory.podcast);
+      }
+      _platformFavoriteRevision = widget.platformAccount!.favoriteRevision;
+      widget.platformAccount!.libraryRevision.addListener(
+        _onPlatformLibraryChanged,
+      );
+      unawaited(
+        widget.platformAccount!.refreshDiscovery().catchError((Object _) {}),
+      );
+      if (widget.platformAccount != null) {
+        _platformHomeRefreshTimer = Timer.periodic(
+          const Duration(minutes: 30),
+          (_) {
+            if (mounted && _appInForeground) {
+              unawaited(
+                widget.platformAccount!
+                    .refreshNativeHome(onlyIfStale: true)
+                    .catchError((Object _) {}),
+              );
+            }
+          },
+        );
+      }
+    }
     if (_isLocalPlaybackMode) {
       TTLocalFileOpenCoordinator.instance.setLocalModeConsumerActive(true);
       _localFileOpenSubscription = TTLocalFileOpenCoordinator
@@ -2023,6 +2268,7 @@ class _HomeScreenState extends State<HomeScreen>
             if (!mounted || _immersiveRouteActive) return;
             _resumeDeferredIsarReloadIfNeeded();
             _resumePendingPlaylistCoverRefresh();
+            _resumePlatformFavoriteRefresh();
           });
         },
       );
@@ -2063,6 +2309,13 @@ class _HomeScreenState extends State<HomeScreen>
     _lastMeaningfulLifecycleState = state;
 
     _appInForeground = _isMeaningfulForegroundState(state);
+    if (_appInForeground && widget.platformAccount != null) {
+      unawaited(
+        widget.platformAccount!
+            .refreshNativeHome(onlyIfStale: true)
+            .catchError((Object _) {}),
+      );
+    }
     if (!_appInForeground) unawaited(TTPlayer.instance.playFrequency.flush());
     if (_isLocalPlaybackMode) {
       if (_appInForeground) {
@@ -2098,6 +2351,7 @@ class _HomeScreenState extends State<HomeScreen>
     unawaited(
       Future<void>.delayed(const Duration(milliseconds: 450), () async {
         if (!mounted || !this._canRunRouteSafeBackgroundWork) return;
+        _resumePlatformFavoriteRefresh();
         await _checkLibraryChanges();
         await _refreshSynologyRecentlyAddedRealtime(
           reason: 'foreground-resume',
@@ -2653,6 +2907,8 @@ class _HomeScreenState extends State<HomeScreen>
         }
       }
 
+      if (!mounted) return;
+      unawaited(TTAiMcpHost.autoStart(this, TTAiMcpHost.approval(context)));
       TTDebugProbe.mark(
         'LOCAL_HOME_INITIALIZE_END',
         data: <String, dynamic>{
@@ -2735,33 +2991,66 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   String _homeAlbumArtworkSource(Map<String, dynamic> album) {
-    for (final String key in <String>[
-      'albumCoverUrl',
-      'coverUrl',
-      'coverPath',
-      'artworkUrl',
-      'imageUrl',
-    ]) {
-      final String source = (album[key] ?? '').toString().trim();
-      if (source.isNotEmpty) return source;
+    return _resolveHomeAlbumVisualCover(album);
+  }
+
+  String _resolveHomeAlbumVisualCover(Map<String, dynamic> album) {
+    final bool removed =
+        (album['artworkRemoved'] ?? '').toString().trim().toLowerCase() ==
+        'true';
+    final String optimistic = (album['optimisticArtworkUrl'] ?? '')
+        .toString()
+        .trim();
+    final String revision = (album['coverRevision'] ?? '').toString().trim();
+    final bool pending =
+        (album['artworkPending'] ?? '').toString().trim().toLowerCase() ==
+        'true';
+    if (removed && optimistic.isEmpty) {
+      return '';
     }
-    final rawSongs = album['songs'];
-    if (rawSongs is List) {
-      for (final song in rawSongs.whereType<Map>()) {
-        for (final key in const [
-          'embeddedArtworkPath',
-          'coverPath',
-          'coverUrl',
-          'albumCoverUrl',
-          'artworkUrl',
-          'imageUrl',
-          'thumbnailUrl',
-          'thumbUrl',
-        ]) {
-          final source = (song[key]?.toString() ?? '').trim();
-          if (source.isNotEmpty) return source;
-        }
-      }
+    if (pending && optimistic.isNotEmpty) {
+      return TTSongTagOptimisticPatch.withArtworkRevision(
+        optimistic,
+        revision,
+      );
+    }
+    final String direct =
+        <String>[
+              optimistic,
+              album['albumCoverUrl']?.toString() ?? '',
+              album['coverUrl']?.toString() ?? '',
+              album['coverPath']?.toString() ?? '',
+              album['artworkUrl']?.toString() ?? '',
+              album['imageUrl']?.toString() ?? '',
+            ]
+            .firstWhere(
+              (String value) => value.trim().isNotEmpty,
+              orElse: () => '',
+            )
+            .trim();
+    if (direct.isNotEmpty) {
+      return TTSongTagOptimisticPatch.withArtworkRevision(direct, revision);
+    }
+    for (final Map<String, String> song in _homeAlbumSongs(album)) {
+      final String visual = TTSongTagOptimisticPatch.visualCoverOf(song);
+      if (visual.isNotEmpty) return visual;
+      final String fallback =
+          <String>[
+                song['embeddedArtworkPath'] ?? '',
+                song['albumCoverUrl'] ?? '',
+                song['coverUrl'] ?? '',
+                song['coverPath'] ?? '',
+                song['artworkUrl'] ?? '',
+                song['imageUrl'] ?? '',
+                song['thumbnailUrl'] ?? '',
+                song['thumbUrl'] ?? '',
+              ]
+              .firstWhere(
+                (String value) => value.trim().isNotEmpty,
+                orElse: () => '',
+              )
+              .trim();
+      if (fallback.isNotEmpty) return fallback;
     }
     return '';
   }
@@ -3681,6 +3970,7 @@ class _HomeScreenState extends State<HomeScreen>
       slowThreshold: const Duration(milliseconds: 1200),
     );
     if (!mounted) return;
+    unawaited(TTAiMcpHost.autoStart(this, TTAiMcpHost.approval(context)));
     _scheduleInitialGateSafetyRelease();
 
     // 本地缓存已经完整上墙。至少让真实首帧和一次手势命中测试完成后，
@@ -3813,7 +4103,14 @@ class _HomeScreenState extends State<HomeScreen>
     if (_sessionLibraryIdentity.isNotEmpty &&
         identity != _sessionLibraryIdentity) {
       _synologyAlbumActions.clear();
+      _playlistImport?.dispose();
+      _playlistImport = null;
       _navigationHistory.resetSession();
+      _aiAccountRevision.value++;
+      _aiWorkspaceRail = null;
+      _aiDesk = null;
+      _deskPreferredOpen = null;
+      _deskFull = false;
       ++_backgroundWorkEpoch;
       _initialGateSafetyTimer?.cancel();
       _suppressHomeLocalGates(
@@ -3885,6 +4182,7 @@ class _HomeScreenState extends State<HomeScreen>
     if (currentAPI is EmbyAPI) {
       return 'emby:${item['albumId']?.isNotEmpty == true ? item['albumId'] : item['id']}';
     }
+    if (currentAPI is NavidromeAPI) return 'navidrome:${item['albumId']}';
     return TTAudioStationAlbumMerge.albumOrderIdentity(
       item,
       serviceFallback: currentAPI.serviceName,
@@ -3900,8 +4198,14 @@ class _HomeScreenState extends State<HomeScreen>
         CoverCacheManager.stableCoverIdentityKeyFromUrl(cover);
     return <String>[
       _recentAlbumOrderIdentity(item),
+      item['albumName'] ?? '',
+      item['artist'] ?? '',
+      item['albumArtist'] ?? '',
+      item['songCount'] ?? item['recentChildCount'] ?? '',
       artworkIdentity,
-      (item['coverFallbackUrl'] ?? '').trim(),
+      CoverCacheManager.stableCoverIdentityKeyFromUrl(
+        item['coverFallbackUrl'] ?? '',
+      ),
       (item['coverArtId'] ?? '').trim(),
       (item['albumImageSourceId'] ?? '').trim(),
       (item['albumPrimaryImageTag'] ?? '').trim(),
@@ -4131,7 +4435,8 @@ class _HomeScreenState extends State<HomeScreen>
           : api is EmbyAPI
           ? await api.getCachedRecentlyAddedAlbums()
           : null;
-      if (!this._isSessionContextCurrent(expectedIdentity)) {
+      if (!_isSessionContextCurrent(expectedIdentity) ||
+          _serverRecentAlbumOrderResolved) {
         return;
       }
       if (cached != null) {
@@ -4336,6 +4641,8 @@ class _HomeScreenState extends State<HomeScreen>
             .timeout(const Duration(seconds: 25), onTimeout: () => null);
         if (!targetCurrent()) return;
         if (songs != null && songs.isNotEmpty) {
+          final List<Map<String, String>> effectiveSongs =
+              TTSongTagOptimisticRegistry.applyKnownToList(songs);
           final localSongs = nasAlbums
               .where((album) => _recentAlbumTargetedKey(album) == key)
               .expand(
@@ -4344,14 +4651,18 @@ class _HomeScreenState extends State<HomeScreen>
                         ?.whereType<Map<String, String>>() ??
                     const <Map<String, String>>[],
               );
-          if (synologyAlbumSongsDiffer(localSongs, songs)) {
-            _synologyFullReconcilePending = true;
-          }
-          _recentAlbumTargetedSongs[key] = songs;
+          final bool albumSongsChanged = synologyAlbumSongsDiffer(
+            localSongs,
+            effectiveSongs,
+          );
+          _recentAlbumTargetedSongs[key] = effectiveSongs;
           _recentAlbumTargetedRetry.succeed(key);
           _setRecentAlbumAvailability(target, available: true);
           // 逐张就地刷新：可见卡尽快替换为真封面，无需等整批解析结束。
-          _publishRecentAlbumSongs(key, songs);
+          _publishRecentAlbumSongs(key, effectiveSongs);
+          if (albumSongsChanged && current() && !_isNasSyncing) {
+            unawaited(_checkSynologyLibraryChanges(force: true));
+          }
         } else {
           _recentAlbumTargetedRetry.fail(key, confirmedMissing: songs != null);
           if (songs != null) {
@@ -4556,6 +4867,10 @@ class _HomeScreenState extends State<HomeScreen>
         if (decoded is List) {
           for (final dynamic item in decoded) {
             if (item is Map) {
+              if (widget.platformAccount?.platform == TTMusicPlatform.qishui &&
+                  (item['id'] == 'recent-played' || item['remotePlaylistId'] == 'recent-played')) {
+                continue;
+              }
               restoredPlaylists.add(
                 item.map(
                   (dynamic key, dynamic value) => MapEntry<String, String>(
@@ -4620,7 +4935,14 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<void> _loadGlobalSettings() async {
     final prefs = await SharedPreferences.getInstance();
-
+    final platform = widget.platformAccount;
+    if (platform != null) {
+      _api = platform;
+      _isApiReadyForNetwork = identical(platform, MusicAPI.platformAccount);
+      await TTBootBackgroundGuard.loadAndRepair(prefs: prefs);
+      globalQuadCoverMode.value = prefs.getBool('setting_quad_cover') ?? false;
+      return;
+    }
     final int serviceIndex = prefs.getInt('selectedService') ?? 0;
     _authSessionRevision = prefs.getInt('tt_auth_session_revision') ?? 0;
     _api = TTServiceBootstrap.createApiForIndex(serviceIndex);
@@ -4649,6 +4971,8 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<bool> _ensureApiReadyForNetwork(String reason) async {
+    if (widget.platformAccount != null)
+      return identical(widget.platformAccount, MusicAPI.platformAccount);
     if (_isApiReadyForNetwork) return true;
     final snapshot = await TTServiceBootstrap.hydrateApiFromSavedLogin(
       targetApi: currentAPI,
@@ -4849,6 +5173,10 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
+    _publicSpokenSession?.close();
+    _playlistImport?.dispose();
+    _homeCategory.dispose();
+    TTAiAppNavigation.detach(this);
     _synologyAlbumActions.clear();
     _batchPanel.visible.removeListener(_onBatchPanelVisibilityChanged);
     TTDesktopLyricsHost.instance.settingsRequests.removeListener(
@@ -4857,6 +5185,7 @@ class _HomeScreenState extends State<HomeScreen>
     _batchPanel.dispose();
     TTDebugProbe.routeObserver.unsubscribe(this);
     _navigationHistory.dispose();
+    _aiAccountRevision.dispose();
     _navigationChrome.dispose();
     _lyricsContentExpanded.dispose();
     // 路由销毁不等于账号退出。先把当前账号的歌单仓库原子保存到会话层，
@@ -4901,6 +5230,7 @@ class _HomeScreenState extends State<HomeScreen>
     unawaited(_isarSongsSubscription?.cancel() ?? Future<void>.value());
     _artistAvatarPrefetchDebounce?.cancel();
     _homeScrollIdleTimer?.cancel();
+    _platformHomeRefreshTimer?.cancel();
     _heavyDetailResumeTimer?.cancel();
     _immersiveReturnResumeTimer?.cancel();
     for (final Timer timer in _localGateReleaseTimers.values) {
@@ -4923,6 +5253,9 @@ class _HomeScreenState extends State<HomeScreen>
     _homeScrollController.dispose();
     _homePopularPlaylistsRailController.dispose();
     _homeNetworkPlaylistsRailController.dispose();
+    for (final controller in _platformSectionScrolls.values) {
+      controller.dispose();
+    }
     _homeRecentAlbumsRailController.dispose();
     _homeHotArtistsRailController.dispose();
     _homeLocalSongsRailController.dispose();
@@ -4932,6 +5265,9 @@ class _HomeScreenState extends State<HomeScreen>
 
     LinkedPlaylistService.instance.playlistsNotifier.removeListener(
       _onLinkedPlaylistsChanged,
+    );
+    widget.platformAccount?.libraryRevision.removeListener(
+      _onPlatformLibraryChanged,
     );
     PlatformManager.instance.linkedPlaylistSyncNotifier.removeListener(
       _onLinkedPlaylistSyncChanged,
@@ -5059,16 +5395,24 @@ class _HomeScreenState extends State<HomeScreen>
       }
 
       final albums = remoteRecentAlbums;
+      bool orderChanged = false;
       if (albums != null) {
         final bool fullWindow =
             albums.isEmpty ||
             albums.every((album) => album['recentOrderComplete'] == 'true');
-        final bool orderChanged = _applyServerRecentlyAddedAlbumOrder(
+        orderChanged = _applyServerRecentlyAddedAlbumOrder(
           albums,
           notify: true,
           coversFullLibrary: fullWindow,
         );
+      }
+      if (current()) {
+        final bool probeHandled = await _checkSynologyLibraryChanges(
+          force: orderChanged,
+        );
         if (orderChanged &&
+            !probeHandled &&
+            current() &&
             _initialRemoteSyncFinished &&
             _localLibraryPassFinished &&
             !_isNasSyncing) {
@@ -5076,7 +5420,6 @@ class _HomeScreenState extends State<HomeScreen>
           unawaited(_silentSyncNAS(showSectionGates: false));
         }
       }
-      if (current()) await _checkSynologyLibraryChanges();
       _scheduleRecentAlbumTargetedResolve();
     } catch (error, stackTrace) {
       TTDebugProbe.recordError(
@@ -5110,6 +5453,51 @@ class _HomeScreenState extends State<HomeScreen>
           .where((String id) => id.isNotEmpty)
           .toSet(),
     );
+    return _executeSynologyIncrementalPlan(
+      api: api,
+      current: current,
+      plan: plan,
+      expectedIdentity: expectedIdentity,
+      incrementalContextCurrent: incrementalContextCurrent,
+    );
+  }
+
+  Future<bool> _tryApplySynologyColdStartIncrementalProbe({
+    required SynologyAPI api,
+    required SynologyLibraryProbe current,
+    required String expectedIdentity,
+  }) async {
+    final workEpoch = _backgroundWorkEpoch;
+    bool incrementalContextCurrent() =>
+        mounted &&
+        workEpoch == _backgroundWorkEpoch &&
+        expectedIdentity == _buildCurrentSessionIdentity() &&
+        currentAPI == api;
+    if (!incrementalContextCurrent() || !_localLibraryPassFinished) {
+      return false;
+    }
+    final SynologyLibraryChangePlan plan = current.planColdStartIncremental(
+      localSongIds: nasSongs
+          .map((Map<String, String> song) => (song['id'] ?? '').trim())
+          .where((String id) => id.isNotEmpty)
+          .toSet(),
+    );
+    return _executeSynologyIncrementalPlan(
+      api: api,
+      current: current,
+      plan: plan,
+      expectedIdentity: expectedIdentity,
+      incrementalContextCurrent: incrementalContextCurrent,
+    );
+  }
+
+  Future<bool> _executeSynologyIncrementalPlan({
+    required SynologyAPI api,
+    required SynologyLibraryProbe current,
+    required SynologyLibraryChangePlan plan,
+    required String expectedIdentity,
+    required bool Function() incrementalContextCurrent,
+  }) async {
     if (plan.kind == SynologyLibraryChangeKind.fullSync) return false;
     if (plan.kind == SynologyLibraryChangeKind.none) {
       if (!mounted ||
@@ -5145,12 +5533,13 @@ class _HomeScreenState extends State<HomeScreen>
     _suppressIsarReloadDuringSync = true;
     _isarReloadPending = false;
     try {
-      final bool upserted = await engine.syncSongsById(
+      final List<NasSong>? upsertedSongs = await engine
+          .syncSongsByIdReturningSongs(
         plan.upsertIds,
         cacheRevision: api.coverCacheEpoch,
         shouldContinue: incrementalContextCurrent,
       );
-      if (!upserted) return false;
+      if (upsertedSongs == null) return false;
 
       if (plan.removeIds.isNotEmpty) {
         final int removed = await engine.removeSongsById(
@@ -5166,11 +5555,20 @@ class _HomeScreenState extends State<HomeScreen>
       }
 
       _isarReloadPending = false;
-      await _reloadLocalLibraryFromIsar(
+      final bool patchedInMemory = _applySynologyIncrementalSongsInMemory(
+        api: api,
+        upsertedSongs: upsertedSongs,
+        removedIds: plan.removeIds,
+        expectedIdentity: expectedIdentity,
         reason: 'synology-incremental-sync',
-        force: true,
-        showSectionGate: false,
       );
+      if (!patchedInMemory) {
+        await _reloadLocalLibraryFromIsar(
+          reason: 'synology-incremental-sync',
+          force: true,
+          showSectionGate: false,
+        );
+      }
       if (!mounted ||
           expectedIdentity != _buildCurrentSessionIdentity() ||
           currentAPI != api) {
@@ -5184,6 +5582,7 @@ class _HomeScreenState extends State<HomeScreen>
           'upserted': plan.upsertIds.length,
           'removed': plan.removeIds.length,
           'total': current.total,
+          'inMemoryPatch': patchedInMemory,
         },
       );
       return true;
@@ -5191,6 +5590,226 @@ class _HomeScreenState extends State<HomeScreen>
       _suppressIsarReloadDuringSync = false;
       if (!applied) _isarReloadPending = false;
     }
+  }
+
+  bool _applySynologyIncrementalSongsInMemory({
+    required SynologyAPI api,
+    required List<NasSong> upsertedSongs,
+    required Set<String> removedIds,
+    required String expectedIdentity,
+    required String reason,
+  }) {
+    if (!mounted ||
+        !_localLibraryPassFinished ||
+        !_isSessionContextCurrent(expectedIdentity) ||
+        currentAPI != api) {
+      return false;
+    }
+    if (upsertedSongs.isEmpty && removedIds.isEmpty) {
+      return true;
+    }
+
+    final Map<String, Map<String, String>> upsertedById =
+        <String, Map<String, String>>{};
+    if (upsertedSongs.isNotEmpty) {
+      final LegacyData delta = _processDataInIsolate(<String, dynamic>{
+        'songs': upsertedSongs,
+        'sid': api.sid,
+        'embyToken': '',
+        'embyBaseUrl': '',
+        'embyMediaRevision': -1,
+      });
+      for (final Map<String, String> song in delta.songs) {
+        final Map<String, String> effective =
+            TTSongTagOptimisticRegistry.applyKnown(song);
+        final String id = (effective['id'] ?? '').trim();
+        if (id.isNotEmpty) upsertedById[id] = effective;
+      }
+    }
+
+    final Set<String> normalizedRemoveIds = removedIds
+        .map((String id) => id.trim())
+        .where((String id) => id.isNotEmpty)
+        .toSet();
+    final Set<String> affectedAlbumKeys = <String>{};
+    final Set<String> replacedIds = <String>{};
+    final List<Map<String, String>> retainedSongs = <Map<String, String>>[];
+
+    for (final Map<String, String> existing in nasSongs) {
+      final String id = (existing['id'] ?? '').trim();
+      if (id.isNotEmpty && normalizedRemoveIds.contains(id)) {
+        final String oldKey = TTAudioStationAlbumMerge.songAlbumIdentity(
+          existing,
+          serviceFallback: api.serviceName,
+        );
+        if (oldKey.isNotEmpty) affectedAlbumKeys.add(oldKey);
+        continue;
+      }
+      final Map<String, String>? replacement = id.isEmpty
+          ? null
+          : upsertedById[id];
+      if (replacement != null) {
+        final String oldKey = TTAudioStationAlbumMerge.songAlbumIdentity(
+          existing,
+          serviceFallback: api.serviceName,
+        );
+        final String newKey = TTAudioStationAlbumMerge.songAlbumIdentity(
+          replacement,
+          serviceFallback: api.serviceName,
+        );
+        if (oldKey.isNotEmpty) affectedAlbumKeys.add(oldKey);
+        if (newKey.isNotEmpty) affectedAlbumKeys.add(newKey);
+        replacedIds.add(id);
+        retainedSongs.add(replacement);
+      } else {
+        retainedSongs.add(existing);
+      }
+    }
+
+    final List<Map<String, String>> brandNewSongs = <Map<String, String>>[];
+    for (final MapEntry<String, Map<String, String>> entry
+        in upsertedById.entries) {
+      if (replacedIds.contains(entry.key)) continue;
+      final String newKey = TTAudioStationAlbumMerge.songAlbumIdentity(
+        entry.value,
+        serviceFallback: api.serviceName,
+      );
+      if (newKey.isNotEmpty) affectedAlbumKeys.add(newKey);
+      brandNewSongs.add(entry.value);
+    }
+
+    final List<Map<String, String>> nextSongs = brandNewSongs.isEmpty
+        ? retainedSongs
+        : <Map<String, String>>[...brandNewSongs, ...retainedSongs];
+    final Map<String, Map<String, String>> nextIndex =
+        <String, Map<String, String>>{..._nasSongIndex};
+    for (final String id in normalizedRemoveIds) {
+      nextIndex.remove(id);
+    }
+    for (final MapEntry<String, Map<String, String>> entry
+        in upsertedById.entries) {
+      nextIndex[entry.key] = entry.value;
+    }
+    final List<Map<String, dynamic>> nextAlbums = _patchAlbumsIncrementally(
+      currentAlbums: nasAlbums,
+      allSongs: nextSongs,
+      affectedAlbumKeys: affectedAlbumKeys,
+      serviceFallback: api.serviceName,
+    );
+
+    if (_recentAlbumTargetedSongs.isNotEmpty &&
+        (upsertedById.isNotEmpty || normalizedRemoveIds.isNotEmpty)) {
+      final Map<String, List<Map<String, String>>> updatedTargeted =
+          <String, List<Map<String, String>>>{};
+      _recentAlbumTargetedSongs.forEach((
+        String key,
+        List<Map<String, String>> songs,
+      ) {
+        var changed = false;
+        final nextList = <Map<String, String>>[];
+        for (final Map<String, String> song in songs) {
+          final String id = (song['id'] ?? '').trim();
+          if (id.isNotEmpty && normalizedRemoveIds.contains(id)) {
+            changed = true;
+            continue;
+          }
+          final Map<String, String>? replacement = id.isEmpty
+              ? null
+              : upsertedById[id];
+          if (replacement != null) {
+            changed = true;
+            nextList.add(replacement);
+          } else {
+            nextList.add(song);
+          }
+        }
+        if (changed && nextList.isNotEmpty) {
+          updatedTargeted[key] = nextList;
+        }
+      });
+      updatedTargeted.forEach((String key, List<Map<String, String>> list) {
+        _recentAlbumTargetedSongs[key] = list;
+      });
+    }
+
+    _commitHomeState(
+      () {
+        nasSongs = nextSongs;
+        nasAlbums = nextAlbums;
+        _nasSongIndex = nextIndex;
+        TTPlayer.instance.globalSongs = nasSongs;
+        _lastAppliedLocalPresentationSignature = '';
+        _libraryGateBadge = '${nasSongs.length} 首';
+        _notifyAllDataChanged();
+        _recentAlbumUpdateTrigger.value++;
+      },
+      rebuildRoot: false,
+      reason: reason,
+    );
+    return true;
+  }
+
+  List<Map<String, dynamic>> _patchAlbumsIncrementally({
+    required List<Map<String, dynamic>> currentAlbums,
+    required List<Map<String, String>> allSongs,
+    required Set<String> affectedAlbumKeys,
+    required String serviceFallback,
+  }) {
+    if (affectedAlbumKeys.isEmpty) return currentAlbums;
+    final List<Map<String, String>> affectedSongs = <Map<String, String>>[];
+    for (final Map<String, String> song in allSongs) {
+      final String key = TTAudioStationAlbumMerge.songAlbumIdentity(
+        song,
+        serviceFallback: serviceFallback,
+      );
+      if (affectedAlbumKeys.contains(key)) {
+        affectedSongs.add(song);
+      }
+    }
+    final List<Map<String, dynamic>> rebuiltAffected = affectedSongs.isEmpty
+        ? const <Map<String, dynamic>>[]
+        : TTAudioStationAlbumMerge.buildAlbumsFromSongs(
+            affectedSongs,
+            serviceFallback: serviceFallback,
+          );
+    final Map<String, Map<String, dynamic>> rebuiltByKey =
+        <String, Map<String, dynamic>>{};
+    for (final Map<String, dynamic> album in rebuiltAffected) {
+      final String key = TTAudioStationAlbumMerge.albumCardIdentity(
+        album,
+        serviceFallback: serviceFallback,
+      );
+      if (key.isNotEmpty) rebuiltByKey[key] = album;
+    }
+    final Set<String> placedKeys = <String>{};
+    final List<Map<String, dynamic>> merged = <Map<String, dynamic>>[];
+    for (final Map<String, dynamic> album in currentAlbums) {
+      final String key = TTAudioStationAlbumMerge.albumCardIdentity(
+        album,
+        serviceFallback: serviceFallback,
+      );
+      if (!affectedAlbumKeys.contains(key)) {
+        merged.add(album);
+        continue;
+      }
+      final Map<String, dynamic>? updated = rebuiltByKey[key];
+      if (updated != null && placedKeys.add(key)) {
+        merged.add(updated);
+      }
+    }
+    final List<Map<String, dynamic>> newlyCreated = <Map<String, dynamic>>[];
+    for (final Map<String, dynamic> album in rebuiltAffected) {
+      final String key = TTAudioStationAlbumMerge.albumCardIdentity(
+        album,
+        serviceFallback: serviceFallback,
+      );
+      if (placedKeys.add(key)) {
+        newlyCreated.add(album);
+      }
+    }
+    return newlyCreated.isEmpty
+        ? merged
+        : <Map<String, dynamic>>[...newlyCreated, ...merged];
   }
 
   Future<void> _checkLibraryChanges() async {
@@ -5206,7 +5825,6 @@ class _HomeScreenState extends State<HomeScreen>
       await _libraryWatchdog.run(
         identity: identity,
         interval: const Duration(minutes: 1),
-        cooldownAfterCompletion: true,
         check: () async {
           if (currentAPI is EmbyAPI) return _checkEmbyLibraryChanges();
           if (currentAPI is NavidromeAPI)
@@ -5231,31 +5849,55 @@ class _HomeScreenState extends State<HomeScreen>
         _appInForeground &&
         _isSessionContextCurrent(identity) &&
         _canRunRouteSafeBackgroundWork;
+    const windowSize = 15;
+    final window = await api.probeNewestAlbumWindow(size: windowSize);
+    if (!current()) return false;
+    var orderVerified = window != null;
+    if (window != null) {
+      final previous = _serverRecentAlbumOrder.take(windowSize);
+      final changed =
+          !_serverRecentAlbumOrderResolved ||
+          !listEquals(
+            previous.map(_recentAlbumOrderPresentationSignature).toList(),
+            window.map(_recentAlbumOrderPresentationSignature).toList(),
+          );
+      if (changed) {
+        final order = await api.refreshRecentlyAddedAlbumsFromNetwork(
+          maxAlbums: 10000,
+          forceRefresh: true,
+        );
+        if (!current()) return false;
+        orderVerified = order != null;
+        if (order != null) {
+          _navidromeLibraryReconcilePending |=
+              _applyServerRecentlyAddedAlbumOrder(order);
+        }
+      }
+    }
     final probe = await api.probeLibraryChangeToken();
-    if (!current() || probe == null || probe.isUnknown) return false;
+    if (!current()) return false;
+    final knownProbe = probe != null && !probe.isUnknown;
     final previousProbe = _lastNavidromeLibraryProbe;
     final recentlySynchronized =
         DateTime.now().difference(_sessionLastLibrarySyncAt) <
         const Duration(minutes: 1);
-    if (previousProbe == null && recentlySynchronized) {
-      // The preceding full snapshot is the baseline for this first cheap probe.
-      _lastNavidromeLibraryProbe = probe;
-      return true;
-    }
+    if (knownProbe) {
     _navidromeLibraryReconcilePending |=
         (probe.totalCount >= 0 && probe.totalCount != nasSongs.length) ||
-        probe.indicatesChangeFrom(previousProbe);
+          ((previousProbe != null || !recentlySynchronized) &&
+              probe.indicatesChangeFrom(previousProbe));
+    }
     if (_navidromeLibraryReconcilePending) {
       final lastSuccess = _sessionLastLibrarySyncAt;
       await _silentSyncNAS(showSectionGates: false);
       if (!current() || _sessionLastLibrarySyncAt == lastSuccess) return false;
       _navidromeLibraryReconcilePending = false;
     }
-    _lastNavidromeLibraryProbe = probe;
-    return true;
+    if (knownProbe) _lastNavidromeLibraryProbe = probe;
+    return knownProbe && orderVerified;
   }
 
-  Future<bool> _checkSynologyLibraryChanges() async {
+  Future<bool> _checkSynologyLibraryChanges({bool force = false}) async {
     if (currentAPI is! SynologyAPI ||
         _synologyPlaybackNeedsNetwork ||
         _isNasSyncing ||
@@ -5263,7 +5905,8 @@ class _HomeScreenState extends State<HomeScreen>
         !this._canRunRouteSafeBackgroundWork) {
       return false;
     }
-    if (DateTime.now().difference(_lastSynologyLibraryProbeAt) <
+    if (!force &&
+        DateTime.now().difference(_lastSynologyLibraryProbeAt) <
         const Duration(seconds: 4)) {
       return false;
     }
@@ -5288,19 +5931,14 @@ class _HomeScreenState extends State<HomeScreen>
         return false;
       }
       final SynologyLibraryProbe? previousProbe = _lastSynologyLibraryProbe;
-      if (probe != null &&
-          previousProbe != null &&
-          probe.metadataDiffersFrom(previousProbe)) {
-        _synologyFullReconcilePending = true;
-      }
       // A head-only probe cannot prove the tail's paths/tags are unchanged.
       // Audit media metadata on a fixed deadline; failed audits stay pending.
       final now = DateTime.now();
       if (_localLibraryPassFinished &&
           now.difference(_lastSynologyFullSyncAt) >=
-              const Duration(minutes: 5) &&
+              const Duration(minutes: 30) &&
           now.difference(_lastSynologyMetadataAuditAttemptAt) >=
-              const Duration(minutes: 1)) {
+              const Duration(minutes: 5)) {
         _lastSynologyMetadataAuditAttemptAt = now;
         _synologyFullReconcilePending = true;
       }
@@ -5309,9 +5947,10 @@ class _HomeScreenState extends State<HomeScreen>
         return !_synologyFullReconcilePending;
       }
       if (probe != null && previousProbe != null) {
+        bool incrementalHandled = false;
         _isNasSyncing = true;
         try {
-          await _tryApplySynologyIncrementalProbe(
+          incrementalHandled = await _tryApplySynologyIncrementalProbe(
             api: api,
             previous: previousProbe,
             current: probe,
@@ -5321,6 +5960,23 @@ class _HomeScreenState extends State<HomeScreen>
           _isNasSyncing = false;
           _resumeDeferredIsarReloadIfNeeded();
         }
+        if (incrementalHandled) return true;
+      } else if (probe != null &&
+          previousProbe == null &&
+          _localLibraryPassFinished) {
+        bool coldStartHandled = false;
+        _isNasSyncing = true;
+        try {
+          coldStartHandled = await _tryApplySynologyColdStartIncrementalProbe(
+            api: api,
+            current: probe,
+            expectedIdentity: expectedIdentity,
+          );
+        } finally {
+          _isNasSyncing = false;
+          _resumeDeferredIsarReloadIfNeeded();
+        }
+        if (coldStartHandled) return true;
       }
 
       await _handleRemoteCountObservation(api, count);
@@ -5576,12 +6232,28 @@ class _HomeScreenState extends State<HomeScreen>
       patch.artworkReplacements,
     );
     int touchedSongs = 0;
+    final Set<String> affectedAlbumKeys = <String>{};
+    final Map<String, Map<String, String>> matchedIndexUpdates =
+        <String, Map<String, String>>{};
+    final String serviceFallback = currentAPI.serviceName;
     final List<Map<String, String>> nextNasSongs = nasSongs
         .map((song) {
           if (!patch.matches(song)) return song;
           final String beforeCover = _songTagCoverOf(song);
           final String beforeVisualCover = _songTagVisualCoverOf(song);
+          final String beforeAlbumKey =
+              TTAudioStationAlbumMerge.songAlbumIdentity(
+                song,
+                serviceFallback: serviceFallback,
+              );
           final Map<String, String> next = patch.applyTo(song);
+          final String afterAlbumKey =
+              TTAudioStationAlbumMerge.songAlbumIdentity(
+                next,
+                serviceFallback: serviceFallback,
+              );
+          if (beforeAlbumKey.isNotEmpty) affectedAlbumKeys.add(beforeAlbumKey);
+          if (afterAlbumKey.isNotEmpty) affectedAlbumKeys.add(afterAlbumKey);
           final String afterVisualCover = _songTagVisualCoverOf(next);
           if (patch.hasCoverChanged) {
             if (beforeCover.isNotEmpty) {
@@ -5591,6 +6263,8 @@ class _HomeScreenState extends State<HomeScreen>
               oldToNewCover[beforeVisualCover] = afterVisualCover;
             }
           }
+          final String id = (next['id'] ?? '').trim();
+          if (id.isNotEmpty) matchedIndexUpdates[id] = next;
           touchedSongs++;
           return next;
         })
@@ -5603,18 +6277,46 @@ class _HomeScreenState extends State<HomeScreen>
     if (touchedSongs == 0 && playerTouched == 0) return;
 
     if (touchedSongs > 0) {
-      setState(() {
-        nasSongs = nextNasSongs;
-        _nasSongIndex = <String, Map<String, String>>{
-          for (final Map<String, String> song in nasSongs)
-            if ((song['id'] ?? '').trim().isNotEmpty)
-              (song['id'] ?? '').trim(): song,
-        };
-        nasAlbums = _rebuildAlbumsFromSongMaps(nasSongs);
-        TTPlayer.instance.globalSongs = nasSongs;
-        _refreshPlaylistCoverCacheAfterSongTagEdit(oldToNewCover);
-        _notifyAllDataChanged();
-      });
+      if (_recentAlbumTargetedSongs.isNotEmpty) {
+        final Map<String, List<Map<String, String>>> updatedTargeted =
+            <String, List<Map<String, String>>>{};
+        _recentAlbumTargetedSongs.forEach((
+          String key,
+          List<Map<String, String>> songs,
+        ) {
+          var changed = false;
+          final nextList = songs
+              .map((Map<String, String> song) {
+                if (!patch.matches(song)) return song;
+                changed = true;
+                return patch.applyTo(song);
+              })
+              .toList(growable: false);
+          if (changed) updatedTargeted[key] = nextList;
+        });
+        updatedTargeted.forEach((String key, List<Map<String, String>> list) {
+          _recentAlbumTargetedSongs[key] = list;
+        });
+      }
+      final List<Map<String, dynamic>> nextAlbums = _patchAlbumsIncrementally(
+        currentAlbums: nasAlbums,
+        allSongs: nextNasSongs,
+        affectedAlbumKeys: affectedAlbumKeys,
+        serviceFallback: serviceFallback,
+      );
+      _commitHomeState(
+        () {
+          nasSongs = nextNasSongs;
+          _nasSongIndex.addAll(matchedIndexUpdates);
+          nasAlbums = nextAlbums;
+          TTPlayer.instance.globalSongs = nasSongs;
+          _refreshPlaylistCoverCacheAfterSongTagEdit(oldToNewCover);
+          _notifyAllDataChanged();
+          _recentAlbumUpdateTrigger.value++;
+        },
+        rebuildRoot: false,
+        reason: 'song-tag-optimistic-refresh',
+      );
     }
 
     TTDebugProbe.mark(
@@ -5762,15 +6464,6 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
-  List<Map<String, dynamic>> _rebuildAlbumsFromSongMaps(
-    List<Map<String, String>> songs,
-  ) {
-    return TTAudioStationAlbumMerge.buildAlbumsFromSongs(
-      songs,
-      serviceFallback: currentAPI.serviceName,
-    );
-  }
-
   void _scheduleSongTagRemoteReconcile() {
     _songTagOptimisticSyncTimer?.cancel();
     _songTagOptimisticVerifyTimer?.cancel();
@@ -5784,20 +6477,167 @@ class _HomeScreenState extends State<HomeScreen>
               (values['artworkPending'] ?? '').trim().toLowerCase() == 'true',
         );
 
+    final Set<String> targetSongIds = patch?.songIds ?? const <String>{};
+    final bool canUseTargetedSynologyReconcile =
+        currentAPI is SynologyAPI &&
+        targetSongIds.isNotEmpty &&
+        targetSongIds.length <= 96;
+
+    if (canUseTargetedSynologyReconcile) {
+      final bool coverChanged = patch?.hasCoverChanged ?? false;
+      _songTagOptimisticSyncTimer = Timer(const Duration(seconds: 4), () {
+        if (!mounted || _isNasSyncing) return;
+        unawaited(
+          _reconcileSynologyEditedSongs(
+            targetSongIds,
+            refreshCoverEpoch: coverChanged,
+          ),
+        );
+      });
+
+      if (needsCoverVerification) {
+        _songTagOptimisticVerifyTimer = Timer(const Duration(seconds: 18), () {
+          if (!mounted || _isNasSyncing) return;
+          unawaited(
+            _reconcileSynologyEditedSongs(
+              targetSongIds,
+              refreshCoverEpoch: true,
+            ),
+          );
+        });
+      }
+      return;
+    }
+
     _songTagOptimisticSyncTimer = Timer(const Duration(seconds: 8), () {
       if (!mounted || _isNasSyncing) return;
-      unawaited(_silentSyncNAS());
+      unawaited(_silentSyncNAS(showSectionGates: false));
     });
 
     if (needsCoverVerification) {
       _songTagOptimisticVerifyTimer = Timer(const Duration(seconds: 30), () {
         if (!mounted || _isNasSyncing) return;
-        unawaited(_silentSyncNAS());
+        unawaited(_silentSyncNAS(showSectionGates: false));
       });
     }
   }
 
+  Future<void> _reconcileSynologyEditedSongs(
+    Set<String> songIds, {
+    required bool refreshCoverEpoch,
+  }) async {
+    if (!mounted ||
+        currentAPI is! SynologyAPI ||
+        _isNasSyncing ||
+        songIds.isEmpty) {
+      return;
+    }
+    final SynologyAPI api = currentAPI as SynologyAPI;
+    final String expectedIdentity = _buildCurrentSessionIdentity();
+    final int workEpoch = _backgroundWorkEpoch;
+    bool stillCurrent() =>
+        mounted &&
+        workEpoch == _backgroundWorkEpoch &&
+        expectedIdentity == _buildCurrentSessionIdentity() &&
+        currentAPI == api;
+
+    _isNasSyncing = true;
+    try {
+      if (!await _ensureApiReadyForNetwork('synology.tagReconcile') ||
+          !stillCurrent()) {
+        return;
+      }
+      if (refreshCoverEpoch) {
+        await api.bumpCoverCacheEpochOnce();
+        if (!stillCurrent()) return;
+      }
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      if (!stillCurrent()) return;
+      final SynoSyncEngine engine = SynoSyncEngine(
+        isar: isar,
+        cleanBaseUrl: api.activeBaseUrl,
+        sid: api.sid,
+        serviceName: api.serviceName,
+        isRelayMode: SynologyAPI.isRelayMode,
+        streamQuality: prefs.getString('setting_stream_quality') ?? 'hires',
+        coverCacheEpoch: api.coverCacheEpoch,
+        coverApiPath: api.coverApiPath,
+        songApiPath: api.songApiPath,
+        songApiVersion: api.songApiVersion,
+        streamApiPath: api.streamApiPath,
+        streamApiVersion: api.streamApiVersion,
+      );
+      final List<NasSong>? refreshed = await engine.syncSongsByIdReturningSongs(
+        songIds,
+        cacheRevision: api.coverCacheEpoch,
+        shouldContinue: stillCurrent,
+      );
+      if (refreshed == null || !stillCurrent()) return;
+      final bool patched = _applySynologyIncrementalSongsInMemory(
+        api: api,
+        upsertedSongs: refreshed,
+        removedIds: const <String>{},
+        expectedIdentity: expectedIdentity,
+        reason: 'synology-tag-reconcile',
+      );
+      if (!patched && stillCurrent()) {
+        await _reloadLocalLibraryFromIsar(
+          reason: 'synology-tag-reconcile',
+          force: true,
+          showSectionGate: false,
+        );
+      }
+      final SynologyLibraryProbe? updatedProbe = await api
+          .getLibraryChangeProbe();
+      if (updatedProbe != null && stillCurrent()) {
+        _lastSynologyLibraryProbe = updatedProbe;
+        _lastSynologyLibraryProbeAt = DateTime.now();
+      }
+    } catch (error) {
+      debugPrint('【标签对账】定向刷新失败，保留乐观快照: ${error.runtimeType}');
+    } finally {
+      _isNasSyncing = false;
+      _resumeDeferredIsarReloadIfNeeded();
+    }
+  }
+
   void _onGlobalRefreshTrigger() => unawaited(_requestHomeRefresh());
+
+  void _onPlatformLibraryChanged() {
+    final revision = widget.platformAccount?.favoriteRevision;
+    if (revision == null || revision == _platformFavoriteRevision) {
+      _onGlobalRefreshTrigger();
+      return;
+    }
+    _platformFavoriteRevision = revision;
+    _platformFavoriteRefreshPending = true;
+    if (_activeNestedRouteName == _likedRoute) {
+      unawaited(
+        Future<void>.delayed(const Duration(milliseconds: 180), () async {
+          if (!mounted ||
+              revision != _platformFavoriteRevision ||
+              !_platformFavoriteRefreshPending ||
+              _activeNestedRouteName != _likedRoute) {
+            return;
+          }
+          await _refreshLikedSongs(widget.platformAccount!);
+        }),
+      );
+      return;
+    }
+    _resumePlatformFavoriteRefresh();
+  }
+
+  void _resumePlatformFavoriteRefresh() {
+    if (!_platformFavoriteRefreshPending ||
+        !_canRunRouteSafeBackgroundWork ||
+        _activeSilentSyncFuture != null ||
+        _isNasSyncing) {
+      return;
+    }
+    _platformFavoriteRefreshPending = false;
+    unawaited(_silentSyncNAS(showSectionGates: false));
+  }
 
   void _onGlobalPlaylistRemoteRefreshTrigger() {
     // 歌单详情页仍在前台时，远端对账不能直接执行，也不能像旧实现一样在
@@ -6101,6 +6941,9 @@ class _HomeScreenState extends State<HomeScreen>
     Map<String, String> song, {
     bool requireCanonical = false,
   }) {
+    final platform = widget.platformAccount;
+    if (platform != null)
+      return platform.owns(song) ? Map.of(song) : <String, String>{};
     final canonical = _findCanonicalSongById(song['id']);
 
     if (_isLocalPlaybackMode) {
@@ -6178,6 +7021,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   bool _isLinkedPlaylist(Map<String, String> playlist) {
+    if (widget.platformAccount != null) return false;
     final String type = (playlist['type'] ?? '').trim();
     final String source = (playlist['source'] ?? '').trim().toLowerCase();
     return type == 'remote_playlist' ||
@@ -6198,6 +7042,11 @@ class _HomeScreenState extends State<HomeScreen>
       'title': _ttGlobalLikedPlaylistName,
       'type': 'tt_global_liked_playlist',
       'isVirtual': 'true',
+      'isOwner': 'true',
+      'isLikedFolder': 'true',
+      'owner':
+          widget.platformAccount?.profile.name ??
+          UserProfileManager.instance.userName.value,
       'songCount': (likedCount ?? this._getCurrentServiceLikedSongs().length)
           .toString(),
       if (serviceName.isNotEmpty) 'service': serviceName,
@@ -6206,15 +7055,12 @@ class _HomeScreenState extends State<HomeScreen>
 
   List<Map<String, String>> _buildHomePopularPlaylistsWithLiked() =>
       buildHomePlaylistCards(
-        linked: LinkedPlaylistService.instance.playlistsNotifier.value,
+        linked: widget.platformAccount == null
+            ? LinkedPlaylistService.instance.playlistsNotifier.value
+            : const [],
         library: nasPlaylists,
         liked: _isLocalPlaybackMode ? null : _buildGlobalLikedPlaylistNode(),
       );
-
-  String _globalLikedPlaylistSubtitle(int likedCount) {
-    if (likedCount <= 0) return '全局收藏 · 暂无歌曲';
-    return '全局收藏 · $likedCount 首';
-  }
 
   String _artistAvatarRuntimeKey(String artistName) {
     if (_isLocalPlaybackMode) {
@@ -6419,7 +7265,7 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
-  void _openArtistFromHome(BuildContext context, String artistName) {
+  void _openArtistFromHome(BuildContext context, String artistName, {Map<String, String>? seedSong}) {
     if (!_ensureHomeInteractive()) return;
     final safeArtist = artistName.trim().isEmpty ? '未知歌手' : artistName.trim();
     final artistSongs = _buildArtistSongsRouteSnapshot(safeArtist);
@@ -6433,6 +7279,7 @@ class _HomeScreenState extends State<HomeScreen>
         context,
         artistName: safeArtist,
         allSongs: nasSongs,
+        seedSong: seedSong,
         initialArtistSongs: artistSongs,
         // 直接把主页当前专辑目录交给 ArtistScreen。艺术家"音乐发行"只做
         // 艺人投影，不再维护第二套专辑分组规则。
@@ -6547,6 +7394,13 @@ class _HomeScreenState extends State<HomeScreen>
   }) async {
     if (playlist.isEmpty) return <Map<String, String>>[];
 
+    final platform = widget.platformAccount;
+    if (platform?.platform == TTMusicPlatform.netease &&
+        playlist.any((row) => row.containsKey('ttPlatformScope'))) {
+      if (!identical(platform, TTPlatformSession.current)) return [];
+      return playlist.where(platform!.owns).toList(growable: false);
+    }
+
     if (_isLocalPlaybackMode) {
       return _sanitizeSongsForCurrentService(playlist, requireCanonical: false);
     }
@@ -6580,7 +7434,8 @@ class _HomeScreenState extends State<HomeScreen>
       ].join('::');
       final bool cacheHit =
           (identical(_homePlaybackQueueSourceIdentity, playlist) ||
-              _homePlaybackQueueEdgeSignature == edgeSignature) &&
+              (_homePlaybackQueueEdgeSignature == edgeSignature &&
+                  listEquals(_homePlaybackQueueCache, playlist))) &&
           _homePlaybackQueueSourceLength == playlist.length &&
           _homePlaybackQueueService == currentService &&
           _homePlaybackQueueCache.length == playlist.length;
@@ -6802,6 +7657,13 @@ class _HomeScreenState extends State<HomeScreen>
       }
 
       // 只有缺少任何稳定身份的冷启动临时对象才回退第 0 首。
+      if (safeIndex < 0 &&
+          widget.platformAccount != null &&
+          targetId.isNotEmpty) {
+        _showHomeLibraryToast('当前账号无法播放这首歌');
+        _unlockHomePlayCommand(ticket);
+        return;
+      }
       if (safeIndex < 0) safeIndex = 0;
 
       // MV 作用域属于视觉增强，不能位于音频首播关键路径。旧实现虽然声明
@@ -6946,6 +7808,12 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   String _homeAlbumReleaseTypeLabel(Map<String, dynamic> album) {
+    if (widget.platformAccount != null) {
+      final kind = '${album['releaseType'] ?? album['album_type'] ?? ''}'
+          .toLowerCase();
+      if (kind == 'single' || kind == '单曲') return '单曲';
+      if (kind == 'ep') return 'EP';
+    }
     switch (TTAudioStationAlbumMerge.albumReleaseKindOf(album)) {
       case 'single':
         return '单曲';
@@ -6958,6 +7826,10 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _openAlbumFromHome(BuildContext context, Map<String, dynamic> album) {
     if (!_ensureHomeInteractive()) return;
+    if (widget.platformAccount != null) {
+      _openResolvedAlbumFromHome(context, album);
+      return;
+    }
     if (!_isLocalPlaybackMode && currentAPI is SynologyAPI) {
       // Audio Station remains authoritative for cold/missing albums, but most
       // home cards already carry complete local songs. Reveal the detail route
@@ -6992,6 +7864,7 @@ class _HomeScreenState extends State<HomeScreen>
     Map<String, dynamic> album,
   ) {
     final albumSongs = _homeAlbumSongs(album);
+    final platform = widget.platformAccount;
     final String displayArtist = _homeAlbumDisplayArtist(album);
     final String releaseTypeLabel = _homeAlbumReleaseTypeLabel(album);
     GlobalHistoryManager.instance.addRecentCollection(
@@ -7016,19 +7889,64 @@ class _HomeScreenState extends State<HomeScreen>
     _nestedPush(
       context,
       AllSongsScreen(
-        songs: albumSongs,
+        songs: platform == null ? albumSongs : const [],
+        loadSongs: platform == null
+            ? null
+            : () => _loadHomePlatformAlbum(platform, album),
         playbackCollectionId: _homeAlbumCollectionId(album),
         title: album['albumName'],
         globalSongs: nasSongs,
         isAlbumView: true,
+        shareCollection:
+            _isLocalPlaybackMode || '${album['albumId'] ?? ''}'.trim().isEmpty
+            ? null
+            : {
+                'id': '${album['albumId']}',
+                'type': 'album',
+                'service': currentAPI.serviceName,
+                'name': '${album['albumName'] ?? ''}',
+                'coverUrl': '${album['coverUrl'] ?? ''}',
+                if (platform != null) 'ttPlatformScope': platform.libraryScope,
+                if (platform == null)
+                  'ttAccountScope': MusicAccountScope.fromApi(
+                    currentAPI,
+                  ).stableHash,
+              },
+        collectionAction: platform?.serviceName == 'netease'
+            ? TTNetworkPlaylistSaveButton(
+                playlist: {
+                  'id':
+                      '${album['albumId'] ?? _homeAlbumSongs(album).firstOrNull?['albumId'] ?? ''}',
+                  'type': 'album',
+                  'service': platform!.serviceName,
+                  'source': platform.serviceName,
+                  'ttPlatformScope': platform.libraryScope,
+                },
+              )
+            : null,
         collectionTypeLabel: releaseTypeLabel,
-        allowBatchEdit: !_isLocalPlaybackMode,
-        allowMissingCleanup: !_isLocalPlaybackMode,
-        allowReorder: !_isLocalPlaybackMode,
+        allowBatchEdit: !_isLocalPlaybackMode && widget.platformAccount == null,
+        allowMissingCleanup:
+            !_isLocalPlaybackMode && widget.platformAccount == null,
+        allowReorder: !_isLocalPlaybackMode && widget.platformAccount == null,
       ),
       routeName: 'AllSongsScreen_Album_${album['albumName']}',
     );
   }
+
+  Future<List<Map<String, String>>> _loadHomePlatformAlbum(
+    TTPlatformSession platform,
+    Map<String, dynamic> album,
+  ) => platform.albumSongs({
+    ...?_homeAlbumSongs(album).firstOrNull,
+    'albumId':
+        '${album['albumId'] ?? _homeAlbumSongs(album).firstOrNull?['albumId'] ?? ''}',
+    'album': '${album['albumName'] ?? ''}',
+    'ttPlatformScope': platform.libraryScope,
+    'service': platform.serviceName,
+    'artist': _homeAlbumDisplayArtist(album),
+    'coverUrl': '${album['coverUrl'] ?? ''}',
+  });
 
   Future<void> _openSynologyAlbumFromServer(
     BuildContext context,
@@ -7138,6 +8056,25 @@ class _HomeScreenState extends State<HomeScreen>
     Map<String, dynamic> album, {
     bool playAfterLoad = false,
   }) async {
+    final platform = widget.platformAccount;
+    if (platform != null) {
+      final songs = await _loadHomePlatformAlbum(platform, album);
+      if (!mounted ||
+          !context.mounted ||
+          !identical(platform, TTPlatformSession.current))
+        return;
+      if (songs.isEmpty) throw const TTPlatformFailure('平台专辑暂无可播放歌曲');
+      if (playAfterLoad) {
+        await _playHomeSongFromScopedPlaylist(
+          songs.first,
+          songs,
+          collectionId: _homeAlbumCollectionId(album),
+        );
+      } else {
+        _openResolvedAlbumFromHome(context, {...album, 'songs': songs});
+      }
+      return;
+    }
     if (currentAPI is SynologyAPI && !_isLocalPlaybackMode) {
       return _openSynologyAlbumFromServer(
         context,
@@ -7182,7 +8119,7 @@ class _HomeScreenState extends State<HomeScreen>
       );
       for (final resolved in _getRecentlyAddedAlbums()) {
         if (resolved['recentRemotePending'] != true &&
-            (currentAPI is EmbyAPI
+            (currentAPI is EmbyAPI || currentAPI is NavidromeAPI
                 ? resolved['id'] == album['id']
                 : TTAudioStationAlbumMerge.albumCardIdentity(
                         resolved,
@@ -7876,6 +8813,11 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _listenToIsar() async {
+    if (widget.platformAccount != null) {
+      // The platform supplies account-owned IDs that the legacy NAS schema cannot represent.
+      _localLibraryPassFinished = true;
+      return;
+    }
     // Emby 使用账号级 gzip 快照秒开，不监听 Synology Isar 表。
     if (currentAPI is EmbyAPI) {
       await _restoreEmbyColdStartSnapshot(currentAPI as EmbyAPI);
@@ -7977,6 +8919,7 @@ class _HomeScreenState extends State<HomeScreen>
           ),
         );
       }
+      _resumePlatformFavoriteRefresh();
     }
   }
 
@@ -8007,9 +8950,11 @@ class _HomeScreenState extends State<HomeScreen>
 
     final int syncEpoch = _backgroundWorkEpoch;
     final String syncIdentity = _buildCurrentSessionIdentity();
+    final favoriteRevision = widget.platformAccount?.favoriteRevision;
     bool syncContextCurrent() {
       return mounted &&
           syncEpoch == _backgroundWorkEpoch &&
+          favoriteRevision == widget.platformAccount?.favoriteRevision &&
           syncIdentity == _buildCurrentSessionIdentity() &&
           !_immersiveRouteActive &&
           _heavyDetailRouteDepth == 0;
@@ -8116,17 +9061,21 @@ class _HomeScreenState extends State<HomeScreen>
           !isInitialBootSync &&
           !_synologyFullReconcilePending &&
           DateTime.now().difference(_lastSynologyFullSyncAt) <
-              const Duration(minutes: 5)) {
+              const Duration(minutes: 30)) {
         final SynologyLibraryProbe? previousProbe = _lastSynologyLibraryProbe;
         final SynologyLibraryProbe? currentProbe = await api
             .getLibraryChangeProbe();
         if (currentProbe != null &&
-            previousProbe != null &&
             syncContextCurrent()) {
-          synologyLibraryIncrementalApplied =
-              await _tryApplySynologyIncrementalProbe(
+          synologyLibraryIncrementalApplied = previousProbe != null
+              ? await _tryApplySynologyIncrementalProbe(
                 api: api,
                 previous: previousProbe,
+                current: currentProbe,
+                expectedIdentity: syncIdentity,
+              )
+              : await _tryApplySynologyColdStartIncrementalProbe(
+                api: api,
                 current: currentProbe,
                 expectedIdentity: syncIdentity,
               );
@@ -8158,6 +9107,8 @@ class _HomeScreenState extends State<HomeScreen>
               shouldContinue: syncContextCurrent,
             )
           : api.getSongList();
+      // Playlist reads and library reads can fail independently before the later await.
+      remoteSongFuture?.ignore();
 
       // 与歌单、曲库同步并发执行。
       // Synology 拉取 Audio Station Album.list(time DESC)；
@@ -8716,23 +9667,10 @@ class _HomeScreenState extends State<HomeScreen>
                 syncError = 'sync_cancelled_route_transition';
                 return;
               }
-              final List<Map<String, String>> nextSongs = prepared.songs;
-              final Map<String, Map<String, String>> nextIndex = prepared.index;
               final bool rebuildRoot =
                   !_libraryGateHasOpenedOnce || !_libraryGateOpen || isLoading;
               _commitHomeState(
-                () {
-                  nasSongs = nextSongs;
-                  nasAlbums = data.albums;
-                  TTPlayer.instance.globalSongs = nasSongs;
-                  _nasSongIndex = nextIndex;
-                  _localLibraryPassFinished = true;
-                  _lastAppliedLocalPresentationSignature =
-                      data.orderedPresentationSignature;
-                  _lastAppliedLocalAuthFingerprint = authFingerprint;
-                  _libraryGateBadge = '${nasSongs.length} 首';
-                  _notifyAllDataChanged();
-                },
+                () => _publishNetworkLibrary(data, prepared, authFingerprint),
                 rebuildRoot: rebuildRoot,
                 reason: 'network-library-${api.serviceName}',
               );
@@ -8812,6 +9750,11 @@ class _HomeScreenState extends State<HomeScreen>
       _resumeDeferredIsarReloadIfNeeded();
       if (syncError.isEmpty && syncAuthoritative) {
         _sessionLastLibrarySyncAt = DateTime.now();
+        if (api is NativeFavoriteOrder &&
+            api is! EmbyAPI &&
+            syncContextCurrent()) {
+          unawaited(TTPlayer.instance.refreshServerFavoriteOrder(api));
+        }
       }
       if (isInitialBootSync) {
         _finishInitialRemoteSync(
@@ -9143,11 +10086,10 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   List<Map<String, dynamic>> _computeRecentlyAddedAlbums() {
-    if (currentAPI is EmbyAPI) {
-      return EmbyLibraryContract.recentCards(
-        _serverRecentAlbumOrderResolved ? _serverRecentAlbumOrder : [],
-        nasSongs,
-      );
+    if (_isLocalPlaybackMode) return nasAlbums;
+    if (currentAPI is EmbyAPI ||
+        (currentAPI is NavidromeAPI && _serverRecentAlbumOrderResolved)) {
+      return serverRecentAlbumCards(_serverRecentAlbumOrder, nasSongs);
     }
     if (nasAlbums.isEmpty && !_serverRecentAlbumOrderResolved) {
       return <Map<String, dynamic>>[];
@@ -9246,7 +10188,9 @@ class _HomeScreenState extends State<HomeScreen>
           );
           final String localArtist = _localAlbumClassificationArtist(local);
           if (name.isNotEmpty && localName != name) return false;
-          if (remoteArtist.isNotEmpty && localArtist != remoteArtist) {
+          if (remoteArtist.isNotEmpty &&
+              localArtist.isNotEmpty &&
+              localArtist != remoteArtist) {
             return false;
           }
           return true;
@@ -9255,7 +10199,7 @@ class _HomeScreenState extends State<HomeScreen>
         match = onlyUnused(compatibleIdCandidates);
       }
 
-      if (match == null && name.isNotEmpty) {
+      if (match == null && name.isNotEmpty && remoteArtist.isEmpty) {
         // 只有同名候选唯一时才允许退化为纯专辑名匹配。存在多个 albumArtist
         // 时禁止猜测，否则远端 A 的顺序/封面可能被套到本地 B 的专辑卡上。
         match = onlyUnused(byName[name]);
@@ -9303,6 +10247,14 @@ class _HomeScreenState extends State<HomeScreen>
         nasAlbums[match],
       );
 
+      final bool localHasOptimisticCover =
+          (merged['optimisticArtworkUrl']?.toString().trim().isNotEmpty ??
+              false) ||
+          (merged['coverRevision']?.toString().trim().isNotEmpty ?? false) ||
+          (merged['artworkRemoved']?.toString().trim().toLowerCase() == 'true');
+      final String optimisticLocalCover = localHasOptimisticCover
+          ? _resolveHomeAlbumVisualCover(merged)
+          : '';
       final String localCover =
           <String>[
                 merged['albumCoverUrl']?.toString() ?? '',
@@ -9346,12 +10298,17 @@ class _HomeScreenState extends State<HomeScreen>
           coverPolicy == 'remote_album_preferred' ||
           remoteService == 'emby' ||
           remoteService == 'navidrome';
-      final String selectedCover = remoteCoverIsAuthoritative
+      final String selectedCover = localHasOptimisticCover
+          ? optimisticLocalCover
+          : remoteCoverIsAuthoritative
           ? (remoteCover.isNotEmpty ? remoteCover : localCover)
           : (localCover.isNotEmpty ? localCover : remoteCover);
-      if (selectedCover.isNotEmpty) {
+      if (localHasOptimisticCover || selectedCover.isNotEmpty) {
         merged['coverUrl'] = selectedCover;
         merged['albumCoverUrl'] = selectedCover;
+        if (localHasOptimisticCover) {
+          merged.remove('albumCoverStableKey');
+        }
       }
 
       for (final String key in <String>[
@@ -9378,59 +10335,44 @@ class _HomeScreenState extends State<HomeScreen>
         'sourceService',
       ]) {
         if (key == 'albumCoverStableKey' &&
-            !remoteCoverIsAuthoritative &&
-            localCover.isNotEmpty) {
+            (localHasOptimisticCover ||
+                (!remoteCoverIsAuthoritative && localCover.isNotEmpty))) {
           continue;
         }
         final String value = (remote[key] ?? '').trim();
         if (value.isNotEmpty) merged[key] = value;
       }
-      ordered.add(
-        currentAPI is SynologyAPI
-            ? synologyRecentAlbumWithResolvedSongs(
-                merged,
-                _recentAlbumTargetedSongs[_recentAlbumTargetedKey(remote)],
-              )
-            : merged,
-      );
+      if (currentAPI is SynologyAPI) {
+        final Map<String, dynamic> projected =
+            synologyRecentAlbumWithResolvedSongs(
+              merged,
+              _recentAlbumTargetedSongs[_recentAlbumTargetedKey(remote)],
+            );
+        if (localHasOptimisticCover &&
+            (projected['coverRevision']?.toString().trim().isEmpty ?? true)) {
+          projected['coverUrl'] = optimisticLocalCover;
+          projected['albumCoverUrl'] = optimisticLocalCover;
+          if (merged['optimisticArtworkUrl'] != null) {
+            projected['optimisticArtworkUrl'] = merged['optimisticArtworkUrl'];
+          }
+          if (merged['coverRevision'] != null) {
+            projected['coverRevision'] = merged['coverRevision'];
+          }
+          if (merged['artworkPending'] != null) {
+            projected['artworkPending'] = merged['artworkPending'];
+          }
+          if (merged['artworkRemoved'] != null) {
+            projected['artworkRemoved'] = merged['artworkRemoved'];
+          }
+          projected.remove('albumCoverStableKey');
+        }
+        ordered.add(projected);
+      } else {
+        ordered.add(merged);
+      }
     }
 
-    // Synology Album.list 已完整分页时，服务端未返回的本地专辑就是旧索引或
-    // 已删除残留，禁止再追加回最近添加。其他非完整列表保留原有尾部补齐；
-    // Emby 已在方法入口按原生 Latest 窗口单独处理。
-    if (!_serverRecentAlbumOrderCoversFullLibrary) {
-      final List<MapEntry<int, Map<String, dynamic>>> unmatched =
-          <MapEntry<int, Map<String, dynamic>>>[];
-      for (var i = 0; i < nasAlbums.length; i++) {
-        if (!used.contains(i)) unmatched.add(MapEntry(i, nasAlbums[i]));
-      }
-      unmatched.sort((a, b) {
-        final int timeCompare = _localAlbumAddedTime(
-          b.value,
-        ).compareTo(_localAlbumAddedTime(a.value));
-        return timeCompare != 0 ? timeCompare : a.key.compareTo(b.key);
-      });
-      ordered.addAll(unmatched.map((entry) => entry.value));
-    } else if (ordered.isEmpty && nasAlbums.isNotEmpty) {
-      // 极端 DSM 字段兼容异常时，宁可暂时保留本地显示，也不让整行瞬间消失。
-      // 官方真正返回空集已在上方单独处理，不会进入此分支。
-      TTDebugProbe.markCritical(
-        'HOME/RECENT_ALBUM_AUTHORITATIVE_MATCH_FAILED',
-        data: <String, dynamic>{
-          'remote': _serverRecentAlbumOrder.length,
-          'local': nasAlbums.length,
-          'service': currentAPI.serviceName,
-        },
-      );
-      final fallback = nasAlbums.asMap().entries.toList(growable: false)
-        ..sort((a, b) {
-          final int timeCompare = _localAlbumAddedTime(
-            b.value,
-          ).compareTo(_localAlbumAddedTime(a.value));
-          return timeCompare != 0 ? timeCompare : a.key.compareTo(b.key);
-        });
-      return fallback.map((entry) => entry.value).toList(growable: false);
-    }
+    // A bounded Album.list window is authoritative for the cards it displays.
     return ordered;
   }
 
@@ -9506,8 +10448,10 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _manualRefresh() async {
     if (!_ensureHomeInteractive()) return;
 
+    if (widget.platformAccount == null) {
     _homeRecommendationGeneration++;
     _homeDataUpdateTrigger.value = _homeDataUpdateTrigger.value + 1;
+    }
 
     HapticFeedback.mediumImpact();
     TTDebugProbe.markStage(
@@ -9520,6 +10464,12 @@ class _HomeScreenState extends State<HomeScreen>
       flushMainLog: false,
     );
 
+    final platform = widget.platformAccount;
+    if (platform == null || platform.platform == TTMusicPlatform.netease) {
+      final featured =
+          platform?.featuredController ?? TTNeteaseFeaturedController.instance;
+      unawaited(featured.refreshSelected(force: true));
+    }
     if (_isLocalPlaybackMode) {
       if (_localLibraryMutationBusy) return;
       _localLibraryMutationBusy = true;
@@ -9547,7 +10497,11 @@ class _HomeScreenState extends State<HomeScreen>
 
     // 主页榜单现由当前页面唯一拥有；手动刷新时并行触发 SWR，
     // 不让第三方榜单网络延迟占住主资料库刷新事务。
-    unawaited(TTHomeChartHub.instance.ensureLoaded(forceRefresh: true));
+    if (platform != null) {
+      unawaited(platform.refreshDiscovery().catchError((Object _) {}));
+    } else {
+      unawaited(TTHomeChartHub.instance.ensureLoaded(forceRefresh: true));
+    }
 
     // stale-while-revalidate：旧数据和播放状态始终保留。该 Future 可以很长，
     // 但 TTSliverNetworkRefreshController.homeDetached 只把它作为后台单飞任务，
@@ -9563,6 +10517,8 @@ class _HomeScreenState extends State<HomeScreen>
 
   GlobalKey<NavigatorState> _navigatorKeyForTab(int index) {
     switch (index) {
+      case _aiTab:
+        return _aiNavKey;
       case 1:
         return _searchNavKey;
       case 0:
@@ -9573,6 +10529,8 @@ class _HomeScreenState extends State<HomeScreen>
 
   TTNavigationObserver _navigatorObserverForTab(int index) {
     switch (index) {
+      case _aiTab:
+        return _aiNavObserver;
       case 1:
         return _searchNavObserver;
       case 0:
@@ -9643,18 +10601,36 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _notifyTopBarNavigationChanged() {
     if (!mounted) return;
+    final visit = _activeNestedRouteName == TTAiChatPage.routeName
+        ? _activeTopBarNavigatorObserver
+              .routesFromNameToTop(TTAiChatPage.routeName)
+              .lastOrNull
+        : null;
+    if (!identical(visit, _aiWorkspaceVisit)) {
+      ++_deskIntentRevision;
+      _aiWorkspaceVisit = visit;
+      _aiWorkspaceRail = null;
+    }
     // Keep the final lyric geometry until its reverse reveal has finished.
     // Panel preferences themselves are untouched and restore on return.
     _lyricsContentExpanded.value =
-        _activeNestedRouteName == TTMvLyricsRoute.routeName ||
+        (_activeNestedRouteName?.startsWith('EmbeddedLyricScreen_') ?? false) ||
         _mvLyricsRoute?.animation?.status == AnimationStatus.reverse;
 
+    final homeVisible = _isHomeRootVisible;
+    if (homeVisible && !_navigationChrome.value.$5) {
+      unawaited(
+        widget.platformAccount
+            ?.refreshNativeHome(onlyIfStale: true)
+            .catchError((Object _) {}),
+      );
+    }
     _navigationChrome.value = (
       _currentTabIndex,
       _topBarCanGoBack,
       _topBarCanGoForward,
       _activeNestedRouteName,
-      _isHomeRootVisible,
+      homeVisible,
     );
   }
 
@@ -9694,7 +10670,7 @@ class _HomeScreenState extends State<HomeScreen>
     bool focusSearch = false,
     bool recordHistory = true,
   }) {
-    if (!mounted || index < 0 || index > 1) return;
+    if (!mounted || index < 0 || index > _aiTab) return;
     _dismissGlobalSearchPanel();
     if (recordHistory) {
       _navigationHistory.visitTab(index);
@@ -9723,7 +10699,7 @@ class _HomeScreenState extends State<HomeScreen>
     if (index == 0) _scrollHomeToTop();
 
     setState(() => _currentTabIndex = index);
-    _persistHomeTabPreference(index);
+    if (index != _aiTab) _persistHomeTabPreference(index);
     if (focusSearch) _scheduleGlobalSearchFocus();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -9754,8 +10730,17 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _topBarBack() async {
-    if (!_ensureHomeInteractive(toast: false)) return;
+    if (!mounted || !_ensureHomeInteractive(toast: false)) return;
     _dismissGlobalSearchPanel();
+    if (_currentTabIndex == _aiTab && _aiNavObserver.routesAboveRoot.isEmpty) {
+      final root = _aiNavObserver
+          .routesFromNameToTop(TTAiChatPage.routeName)
+          .firstOrNull;
+      if (root?.popDisposition == RoutePopDisposition.doNotPop) {
+        root!.onPopInvokedWithResult(false, null);
+        return;
+      }
+    }
     await _navigationHistory.back();
     _notifyTopBarNavigationChanged();
   }
@@ -9779,6 +10764,228 @@ class _HomeScreenState extends State<HomeScreen>
 
   bool get _isDownloadsRouteVisible =>
       _activeTopBarNavigatorObserver.currentRouteName == 'TTDownloadsScreen';
+
+  void _openAiFromTopBar() {
+    if (_activeNestedRouteName == TTAiChatPage.routeName) return;
+    _selectTopLevelTab(_aiTab);
+  }
+
+  Iterable<String> _aiAvailablePages() sync* {
+    if (!mounted || !_ensureHomeInteractive(toast: false)) return;
+    for (final page in TTAiAppAccess.pages) {
+      if (_isLocalPlaybackMode &&
+          const {
+            'sources',
+            'profile',
+            'updates',
+            'favorites',
+            'cache',
+            'library_settings',
+            'create_playlist',
+            'import_playlist',
+            'export_playlist',
+          }.contains(page))
+        continue;
+      if (!_isLocalPlaybackMode &&
+          const {'local_files', 'local_folder'}.contains(page))
+        continue;
+      if (page == 'create_playlist' &&
+          !currentAPI.capabilities.canCreatePlaylist)
+        continue;
+      if (page == 'import_playlist' && !_canImportPlaylist) continue;
+      if (page == 'mv' && !globalEnableMvDrawer.value) continue;
+      if (page == 'now_playing' && !TTPlayer.instance.hasActiveSong) continue;
+      if (const {'mini_player', 'island'}.contains(page) &&
+          !TTDesktopPlayerHost.supported)
+        continue;
+      if (page == 'lyrics_settings' &&
+          !(Platform.isWindows || Platform.isMacOS || Platform.isLinux))
+        continue;
+      yield page;
+    }
+  }
+
+  Future<void> _focusAiDestination() async {
+    if (Platform.isWindows) {
+      if (await windowManager.isMinimized()) await windowManager.restore();
+      if (!await windowManager.isVisible()) await windowManager.show();
+      await windowManager.focus();
+    }
+    if (!mounted ||
+        !_ensureHomeInteractive(toast: false) ||
+        !(_homeRootRoute?.isCurrent ?? true)) {
+      throw const TTAiException('请先返回主窗口并关闭正在操作的弹窗。');
+    }
+  }
+
+  Future<void> _openAiSongWorkflow(
+    String kind,
+    Map<String, String> song,
+  ) async {
+    final session = _buildCurrentSessionIdentity();
+    await _focusAiDestination();
+    if (!mounted || session != _buildCurrentSessionIdentity())
+      throw const TTAiException('账号已切换，未打开歌曲操作。');
+    switch (kind) {
+      case 'download':
+        unawaited(
+          showTTNetworkMusicDownloadDialog(context: context, song: song),
+        );
+      case 'edit_tags':
+        if (_isLocalPlaybackMode ||
+            !currentAPI.capabilities.canApplySongTagEdit)
+          throw const TTAiException('当前服务不支持此标签编辑入口。');
+        unawaited(SongDetailEditor.showSingle(context, song: song));
+      case 'share':
+        if (_isLocalPlaybackMode && !TTShareHelper.hasOfficialSongPage(song)) {
+          throw const TTAiException('本地歌曲没有可分享的服务端链接。');
+        }
+        unawaited(TTShareHelper.shareSong(context, song));
+      default:
+        throw const TTAiException('歌曲操作尚未接入。');
+  }
+  }
+
+  Future<void> _openAiApplicationPage(String page) async {
+    final session = _buildCurrentSessionIdentity();
+    await _focusAiDestination();
+    if (!mounted ||
+        session != _buildCurrentSessionIdentity() ||
+        !_aiAvailablePages().contains(page)) {
+      throw const TTAiException('音乐库正在加载或主窗口不可用，请稍后重试。');
+    }
+    final section = TTSettingsDestination.values
+        .where((item) => item.id == page)
+        .firstOrNull;
+    if (section != null) {
+      _nestedPush(
+        context,
+        MusicSettingsScreen(
+          localPlaybackMode: _isLocalPlaybackMode,
+          section: section,
+        ),
+        routeName: 'MusicSettings_${section.id}',
+      );
+      return;
+    }
+    final light = globalLightMode.value;
+    switch (page) {
+      case 'home':
+        _selectTopLevelTab(0);
+      case 'browse':
+        _selectTopLevelTab(1);
+      case 'settings':
+        _openSettingsInsideContent();
+      case 'downloads':
+        _openDownloadsFromTopBar();
+      case 'library':
+        _openAllLibrarySongs();
+      case 'library_management':
+        _openLibraryManagement(context);
+      case 'search':
+        _openSearchFromTopBar();
+      case 'queue':
+        _openGlobalQueuePanel();
+      case 'lyrics_settings':
+        _openDesktopLyricsSettingsFromSatellite();
+      case 'now_playing':
+        final player = TTPlayer.instance;
+        final mode = await NowPlayingScreen.loadCoverMode();
+        if (!mounted ||
+            !player.hasActiveSong ||
+            session != _buildCurrentSessionIdentity())
+          throw const TTAiException('播放状态已变化，请重试。');
+        final screen = TTArtistNavigationScope(
+          spokenActions: _playingSpokenActions,
+          onNestedPush: (page, name) => _nestedPush(context, page, routeName: name),
+          child: NowPlayingScreen(
+          playlist: player.playlist,
+          startIndex: player.currentIndex.value,
+          initialCoverMode: mode,
+          onNestedPush: (page, routeName) =>
+              _nestedPush(context, page, routeName: routeName),
+          onQueueHandoff: (page, routeName) =>
+              _nestedPush(context, page, routeName: routeName),
+        ));
+        unawaited(
+          Navigator.of(context, rootNavigator: true).push(
+            TTImmersiveRouteController.buildPageRoute<void>(
+              pageBuilder: (_, _, _) => screen,
+            ),
+          ),
+        );
+      case 'mini_player':
+        await TTDesktopPlayerHost.instance.open(TTDesktopPlayerMode.mini);
+      case 'island':
+        await TTDesktopPlayerHost.instance.open(TTDesktopPlayerMode.island);
+      case 'mv':
+        _setMvPanelOpen(true);
+      case 'history':
+        _openRecentPlaybackBrowse();
+      case 'playlists':
+        _openHomePlaylistsBrowse(context);
+      case 'favorites':
+        await _openHomePlaylist(context, _buildGlobalLikedPlaylistNode());
+      case 'artists':
+        _openHomeArtistsBrowse(context);
+      case 'albums':
+        _openHomeAlbumsBrowse(
+          context,
+          title: '全部专辑',
+          albums: () => nasAlbums,
+          routeName: 'AllAlbumsScreen_所有专辑',
+        );
+      case 'charts':
+        _openHomeChartsBrowse(context);
+      case 'network_playlists':
+        _openNetworkPlaylistsBrowse(context);
+      case 'updates':
+        _openArtistUpdatesFromTopBar(
+          light,
+          light ? kTTLightInk : Colors.white,
+          light ? kTTLightInkSecondary : Colors.white54,
+          light ? kTTLightAccent : const Color(0xff1db954),
+        );
+      case 'profile':
+        _nestedPush(
+          context,
+          UserProfileScreen(isLight: light),
+          routeName: 'UserProfileScreen',
+        );
+      case 'sources':
+        PlatformManagerUI.show(context);
+      case 'create_playlist':
+        unawaited(_createSidebarPlaylist());
+      case 'import_playlist':
+        unawaited(_openPlaylistTransfer(false));
+      case 'export_playlist':
+        unawaited(_openPlaylistTransfer(true));
+      case 'local_files':
+        unawaited(_pickLocalFiles());
+      case 'local_folder':
+        unawaited(_pickLocalFolder());
+      case 'themes':
+        _nestedPush(
+          context,
+          const TTPlaybackThemeGallery(),
+          routeName: 'TTPlaybackThemeGallery',
+        );
+      case 'cache':
+        _nestedPush(
+          context,
+          const StorageSettingsScreen(),
+          routeName: 'StorageSettingsScreen',
+        );
+      case 'developer':
+        _nestedPush(
+          context,
+          const DeveloperSettingsScreen(),
+          routeName: 'DeveloperSettingsScreen',
+        );
+      default:
+        throw const TTAiException('该页面尚未接入。');
+    }
+  }
 
   void _openDownloadsFromTopBar() {
     if (!_ensureHomeInteractive()) return;
@@ -9812,8 +11019,20 @@ class _HomeScreenState extends State<HomeScreen>
   ) {
     if (!_ensureHomeInteractive()) return;
 
+    if (widget.platformAccount?.platform == TTMusicPlatform.netease) {
+      _nestedPush(
+        context,
+        _homeCategoryBody(
+          const TTHomeSelection(TTHomeCategory.music, following: true),
+        ),
+        routeName: 'NeteaseFollowedReleases',
+      );
+      return;
+    }
+
     final page = ArtistUpdatesScreen(
       globalSongs: nasSongs,
+      onOpenPodcasts: () => _openSpokenBrowse(TTSpokenKind.podcast),
       isLight: isLight,
       mainText: mainText,
       subText: subText,
@@ -9840,10 +11059,7 @@ class _HomeScreenState extends State<HomeScreen>
       setState(() => _narrowHistoryExpanded = false);
     }
 
-    {
       manager.toggleHistoryDrawerForHost(_historyDrawerHostOwner);
-      return;
-    }
   }
 
   void _setGlobalQueuePanelVisible(bool visible) {
@@ -9857,28 +11073,22 @@ class _HomeScreenState extends State<HomeScreen>
     _setGlobalQueuePanelVisible(false);
   }
 
-  void _toggleMvFromTopBar() {
+  void _setMvPanelOpen(bool open) {
     if (!_ensureHomeInteractive()) return;
-    final wasBatchVisible = _batchPanel.visible.value;
+    _collapseAiDesk();
+    if (open) {
     _batchPanel.dismiss();
-
-    final GlobalMvManager mgr = GlobalMvManager.instance;
-    if (_showGlobalQueuePanel || wasBatchVisible) {
-      // 队列正在占用右侧舞台时，MV 按钮表示“切回 MV”，而不是根据被遮蔽的
-      // 原始 showMvDrawer 值执行反向 toggle，避免出现按下后队列仍开、MV 反被关闭。
       _closeGlobalQueuePanelOnly();
-      _narrowHistoryExpanded = false;
-      if (!mgr.showMvDrawer.value) {
-        mgr.setShowMvDrawer(true);
+      if (_narrowHistoryExpanded) {
+        setState(() => _narrowHistoryExpanded = false);
       }
-      return;
     }
-
-    mgr.setShowMvDrawer(!mgr.showMvDrawer.value);
+    GlobalMvManager.instance.setShowMvDrawer(open);
   }
 
   void _toggleGlobalQueuePanel() {
     if (!_ensureHomeInteractive() || !mounted) return;
+    _collapseAiDesk();
     final wasBatchVisible = _batchPanel.visible.value;
     _batchPanel.dismiss();
 
@@ -9888,6 +11098,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _openGlobalQueuePanel() {
+    _collapseAiDesk();
     if (!_ensureHomeInteractive() || !mounted) return;
     _batchPanel.dismiss();
     _setGlobalQueuePanelVisible(true);
@@ -9896,17 +11107,34 @@ class _HomeScreenState extends State<HomeScreen>
   // All nested detail pages use the same opaque surface and immediate switch.
   // The host's side panels, top bar and mini player stay outside this route.
   Route<dynamic> _buildContentRoute(Widget child, {String? routeName}) {
-    if (child is LyricScreen && routeName == TTMvLyricsRoute.routeName) {
+    if (child is LyricScreen &&
+        (routeName ?? '').startsWith('EmbeddedLyricScreen_')) {
+      final preview = _mvLyricsPreviewKey.currentContext?.findRenderObject();
       final route = TTMvLyricsRoute<dynamic>(
         page: child,
-        sourceRect: child.revealFrom,
+        name: routeName,
+        sourceWidth: preview is RenderBox && preview.hasSize
+            ? preview.size.width
+            : TTMvLyricsRoute.previewWidth,
         onInstalled: (installed) {
           _mvLyricsRoute = installed;
+          installed.animation?.addStatusListener((status) {
+            if (mounted &&
+                _mvLyricsRoute == installed &&
+                status == AnimationStatus.dismissed) {
+              _notifyTopBarNavigationChanged();
+            }
+          });
           unawaited(
             installed.completed.then((_) {
               if (!mounted || _mvLyricsRoute != installed) return;
-              _mvLyricsRoute = null;
               _notifyTopBarNavigationChanged();
+              // Restore panel geometry in the lyric route's final frame.
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && _mvLyricsRoute == installed) {
+                  _mvLyricsRoute = null;
+                }
+              });
             }),
           );
         },
@@ -9916,6 +11144,46 @@ class _HomeScreenState extends State<HomeScreen>
     return TTPageRoute<dynamic>(
       settings: RouteSettings(name: routeName),
       pageBuilder: (_, __, ___) => child,
+    );
+  }
+
+  Future<void> _toggleFullscreenLyrics() async {
+    if (!mounted || !_ensureHomeInteractive()) return;
+    final navigator = _activeNavigatorKey.currentState;
+    if (navigator == null) return;
+    final route = _mvLyricsRoute;
+    if (route?.navigator == navigator && route?.animation?.isAnimating == true) {
+      return;
+    }
+    final currentRoute = _activeNestedRouteName;
+    if (currentRoute == TTMvLyricsRoute.routeName) {
+      _popActiveNestedRouteIfMatches(TTMvLyricsRoute.routeName);
+      return;
+    }
+
+    final manager = GlobalMvManager.instance;
+    if (manager.isVideoMode) {
+      try {
+        await manager.closePictureInPicture();
+      } catch (_) {
+        if (mounted) _showHomeLibraryToast('暂时无法打开全屏歌词，请重试');
+        return;
+      }
+      if (!mounted ||
+          _activeNavigatorKey.currentState != navigator ||
+          _activeNestedRouteName != currentRoute) {
+        return;
+      }
+    }
+    final Map<String, String>? song =
+        TTPlayer.instance.currentSongSignal.value ??
+        TTPlayer.instance.safeCurrentSong;
+    if (song == null || song.isEmpty) return;
+
+    _nestedPush(
+      context,
+      MvLyricCard.fullscreenPage(song),
+      routeName: TTMvLyricsRoute.routeName,
     );
   }
 
@@ -9970,6 +11238,7 @@ class _HomeScreenState extends State<HomeScreen>
     if (_heavyDetailRouteDepth > 0 || !mounted) return;
     _resumeDeferredIsarReloadIfNeeded();
     _resumePendingPlaylistCoverRefresh();
+    _resumePlatformFavoriteRefresh();
 
     final int currentPlaylistRevision = globalPlaylistMutationRevision.value;
     final bool playlistMutated =
@@ -10032,6 +11301,8 @@ class _HomeScreenState extends State<HomeScreen>
   void _nestedPush(BuildContext context, Widget page, {String? routeName}) {
     if (!_ensureHomeInteractive()) return;
     _dismissGlobalSearchPanel();
+    if ((page is TTSpokenShowPage || page is TTSpokenAuthorPage) &&
+        routeName != null && _returnToSpokenRoute(routeName)) return;
 
     final NavigatorState? nestedNavigator = _activeNavigatorKey.currentState;
     final bool embeddedLyricsRoute = (routeName ?? '').startsWith(
@@ -10227,12 +11498,6 @@ class _HomeScreenState extends State<HomeScreen>
     return (viewportHeight * 0.72).clamp(420.0, 760.0).toDouble();
   }
 
-  double _homeHorizontalCacheExtent(BuildContext context) {
-    final double viewportWidth = MediaQuery.sizeOf(context).width;
-    // 保留约 3~5 张卡片的前向缓冲，避免原 960~1500 像素导致图片解码/GC 峰值。
-    return (viewportWidth * 0.68).clamp(360.0, 820.0).toDouble();
-  }
-
   bool _handleHomeVerticalScrollNotification(ScrollNotification notification) {
     if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
       return false;
@@ -10283,6 +11548,10 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   String _homeAlbumStableKey(Map<String, dynamic> album) {
+    if (album['coverSource'] == 'opensubsonic_getAlbumList2' ||
+        album['coverSource'] == 'emby_items_latest') {
+      return '${album['service']}:${album['id']}';
+    }
     final String identity = TTAudioStationAlbumMerge.albumCardIdentity(
       album,
       serviceFallback: _isLocalPlaybackMode ? 'local' : currentAPI.serviceName,
@@ -10338,6 +11607,23 @@ class _HomeScreenState extends State<HomeScreen>
       ),
     );
   }
+
+  Widget _aiPanelAbovePlayer(Widget panel) => _withPageBottomSpace(
+    Builder(
+      builder: (context) => ColoredBox(
+        color: TTFlatInteraction.canvas(
+          Theme.of(context).brightness == Brightness.light,
+        ),
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: TTPageBottomSpace.fixedPaneInset(context),
+          ),
+          child: panel,
+        ),
+      ),
+    ),
+    true,
+  );
 
   Widget _buildGlobalSearchHost() => ListenableBuilder(
     listenable: Listenable.merge([
@@ -10399,10 +11685,17 @@ class _HomeScreenState extends State<HomeScreen>
                         ) {
                           _ensureHomeDerivedData();
                           return GlobalSearchScreen(
+                            key: ValueKey(_buildCurrentSessionIdentity()),
                             allSongs: nasSongs,
                             likedSongs: _cachedLikedSongs,
                             nasAlbums: nasAlbums,
                             browseOnly: true,
+                            browsePlatform: widget.platformAccount,
+                            browseLibrary:
+                                !_isLocalPlaybackMode &&
+                                    widget.platformAccount == null
+                                ? currentAPI
+                                : null,
                             useExternalTopBar: true,
                             localPlaybackMode: _isLocalPlaybackMode,
                             allowNetworkFeaturesInLocalMode:
@@ -10411,6 +11704,23 @@ class _HomeScreenState extends State<HomeScreen>
                         },
                   );
                 },
+              ),
+            ),
+          ),
+        ),
+      ),
+      TTNestedRouteObserverScope(
+        observer: _aiDetailRouteObserver,
+        child: Navigator(
+          key: _aiNavKey,
+          observers: [_aiNavObserver, _aiDetailRouteObserver],
+          onGenerateRoute: (_) => _AiTabRoute(
+            onBack: _topBarBack,
+            pageBuilder: (_, _, _) => ValueListenableBuilder<int>(
+              valueListenable: _aiAccountRevision,
+              builder: (_, revision, _) => TTDeferredTabPage(
+                key: ValueKey(revision),
+                child: const TTAiChatPage(),
               ),
             ),
           ),
@@ -10497,7 +11807,9 @@ class _HomeScreenState extends State<HomeScreen>
             searchController: _globalSearchController,
             searchFocusNode: _globalSearchFocusNode,
             isHistoryVisible: isHistoryVisible,
-            isMvVisible: isMvVisible,
+            isAiVisible:
+                _activeTopBarNavigatorObserver.currentRouteName ==
+                TTAiChatPage.routeName,
             hasPlayingSong: hasPlayingSong,
             onTabSelected: guardedTabSelected(),
             onSearchTap: guard(() => _openSearchFromTopBar(focusSearch: true)),
@@ -10508,7 +11820,7 @@ class _HomeScreenState extends State<HomeScreen>
             onOpenDownloads: guard(_openDownloadsFromTopBar),
             isDownloadsVisible: _isDownloadsRouteVisible,
             onToggleHistory: guard(() => _toggleHistoryFromTopBar(true)),
-            onToggleMv: guard(_toggleMvFromTopBar),
+            onOpenAi: guard(_openAiFromTopBar),
             onOpenSources: (anchorContext) =>
                 guard(() => PlatformManagerUI.show(anchorContext))(),
             showUpdateDot: false,
@@ -10524,6 +11836,9 @@ class _HomeScreenState extends State<HomeScreen>
               ),
             ),
             onOpenSettings: guard(_openSettingsInsideContent),
+            isSettingsVisible:
+                _activeTopBarNavigatorObserver.currentRouteName ==
+                'MusicSettingsScreen',
             onOpenProfile: guard(
               () => _nestedPush(
                 context,
@@ -10617,7 +11932,9 @@ class _HomeScreenState extends State<HomeScreen>
       child: AnimatedBuilder(
         animation: Listenable.merge([
           GlobalMvManager.instance.showMvDrawer,
+          _aiDesk,
           _lyricsContentExpanded,
+          _navigationChrome,
         ]),
         builder: (context, _) {
           final showMvDrawer = GlobalMvManager.instance.showMvDrawer.value;
@@ -10644,27 +11961,96 @@ class _HomeScreenState extends State<HomeScreen>
                   isLargeScreen &&
                   isHistoryDrawerHostOwner &&
                   (_loadingChromeLocked || !_historyDrawerBootSuppressed);
+              final workspaceOwner =
+                  !_loadingChromeLocked &&
+                  isHistoryDrawerHostOwner &&
+                  _activeNestedRouteName == TTAiChatPage.routeName;
+              final workspaceRail = _aiWorkspaceRail;
+              final workspaceVisible =
+                  workspaceOwner &&
+                  effectiveShowHistoryDrawer &&
+                  workspaceRail != null;
 
+              final desk = workspaceOwner && _aiDesk?.live == true
+                  ? _aiDesk
+                  : null;
+              final defaultDeskFits = TTHomeSidePanelLayout.aiWorkbenchFits(
+                screenWidth,
+                mvDrawerWidth,
+              );
+              final wantDesk =
+                  workspaceOwner && (_deskPreferredOpen ?? defaultDeskFits);
+              final splitDesk = wantDesk && desk?.panes.length == 2;
+              const deskGutters = kTTPanelGutter + kTTPanelSeam / 2;
               final panelLayout = TTHomeSidePanelLayout.resolve(
                 viewportWidth: screenWidth,
-                mvWidth: mvDrawerWidth,
+                mvWidth: splitDesk
+                    ? math.max(
+                        mvDrawerWidth,
+                        TTAiWorkbench.preferredSplitWidth + deskGutters,
+                      )
+                    : mvDrawerWidth,
                 historyWidth: historyDrawerWidth,
-                showMv: chrome.showMv,
+                showMv: wantDesk || chrome.showMv,
                 showHistory: effectiveShowHistoryDrawer,
-                showQueue: effectiveShowQueuePanel,
+                showQueue: effectiveShowQueuePanel && !wantDesk,
                 lyricsExpanded: lyricsExpanded,
                 historyExpanded: _narrowHistoryExpanded,
               );
-              final double rightPanelPaintWidth = panelLayout.mvWidth;
-              final double historyPaintWidth = panelLayout.historyWidth;
-              final bool layoutShowHistoryDrawer = panelLayout.showHistory;
+              final autoDeskFull =
+                  screenWidth < 800 ||
+                  (splitDesk &&
+                      panelLayout.mvWidth <
+                          TTAiWorkbench.minimumSplitWidth + deskGutters);
+              final deskFullscreen = wantDesk && (_deskFull || autoDeskFull);
+              // Keep the source panes at their normal widths while the lyrics
+              // route owns the expanded navigator. The queue stays independent.
+              final lyricMotion =
+                  lyricsExpanded &&
+                      _mvLyricsRoute?.navigator == _activeNavigatorKey.currentState
+                  ? _mvLyricsRoute?.exposure
+                  : null;
+              final sourceLayout = lyricMotion == null
+                  ? panelLayout
+                  : TTHomeSidePanelLayout.resolve(
+                      viewportWidth: screenWidth,
+                      mvWidth: mvDrawerWidth,
+                      historyWidth: historyDrawerWidth,
+                      showMv: chrome.showMv,
+                      showHistory: effectiveShowHistoryDrawer,
+                      showQueue: effectiveShowQueuePanel,
+                      historyExpanded: _narrowHistoryExpanded,
+                    );
+              final double historyPaintWidth = sourceLayout.historyWidth;
+              final bool layoutShowHistoryDrawer =
+                  !(autoDeskFull && deskFullscreen) && panelLayout.showHistory;
               _historyOverlayVisible =
                   layoutShowHistoryDrawer &&
                   panelLayout.compactHistory &&
                   _narrowHistoryExpanded;
               final bool layoutShowQueuePanel = panelLayout.showQueue;
-              final bool layoutShowMvDrawer = panelLayout.showMv;
-              final double safeContentLeft = panelLayout.leftInset;
+              final bool layoutShowMvDrawer =
+                  panelLayout.showMv || (wantDesk && autoDeskFull);
+              final showDesk = wantDesk && layoutShowMvDrawer;
+              final mvPanelOpen = layoutShowMvDrawer && !showDesk;
+              final mediaVisible = showDesk
+                  ? TTHomeSidePanelLayout.resolve(
+                      viewportWidth: screenWidth,
+                      mvWidth: mvDrawerWidth,
+                      historyWidth: historyDrawerWidth,
+                      showMv: chrome.showMv,
+                      showHistory: effectiveShowHistoryDrawer,
+                      showQueue: effectiveShowQueuePanel,
+                      lyricsExpanded: lyricsExpanded,
+                      historyExpanded: _narrowHistoryExpanded,
+                    ).showMv
+                  : mvPanelOpen;
+              final double safeContentLeft = layoutShowHistoryDrawer
+                  ? panelLayout.leftInset
+                  : 0;
+              final double rightPanelPaintWidth = deskFullscreen
+                  ? screenWidth - safeContentLeft
+                  : sourceLayout.mvWidth;
               final double safeContentRight = panelLayout.rightInset;
               final double? queueMaxWidth = lyricsExpanded && isLargeScreen
                   ? screenWidth - 420
@@ -10679,19 +12065,7 @@ class _HomeScreenState extends State<HomeScreen>
                   return ValueListenableBuilder<bool>(
                     valueListenable: globalLightMode,
                     builder: (context, isLight, _) {
-                      return ValueListenableBuilder<String?>(
-                        valueListenable: globalCustomBgPath,
-                        builder: (context, customBgPath, _) {
-                          return ValueListenableBuilder<double>(
-                            valueListenable: globalCustomBgBlur,
-                            builder: (context, customBgBlur, _) {
-                              Color scaffoldBg =
-                                  (bgMode == 'rgb' || bgMode == 'custom')
-                                  ? Colors.black.withOpacity(0.7)
-                                  : Colors.transparent;
-                              Color mainText = isLight
-                                  ? kTTLightInk
-                                  : Colors.white;
+                      Color mainText = isLight ? kTTLightInk : Colors.white;
                               Color subText = isLight
                                   ? kTTLightInkSecondary
                                   : Colors.white54;
@@ -10699,8 +12073,27 @@ class _HomeScreenState extends State<HomeScreen>
                                   ? kTTLightAccent
                                   : const Color(0xFF1DB954);
 
-                              final List<Widget> pages =
-                                  _stableTopLevelNavigators;
+                      final List<Widget> pages = _stableTopLevelNavigators;
+                      final framedLyrics = bgMode == 'dark' && isLargeScreen;
+                      final halfGap = framedLyrics ? kTTPanelSeam / 2 : 0.0;
+                      final leading = lyricMotion != null && sourceLayout.showHistory
+                          ? sourceLayout.leftInset - halfGap
+                          : 0.0;
+                      final trailing = lyricMotion != null && sourceLayout.showMv
+                          ? sourceLayout.rightInset - halfGap
+                          : 0.0;
+                      final travel = lyricMotion == null
+                          ? 0.0
+                          : math.max(
+                              0.0,
+                              screenWidth - safeContentRight - trailing -
+                                  (framedLyrics ? kTTPanelGutter : 0),
+                            );
+                      final historyContentWidth = math.max(
+                        0.0,
+                        historyPaintWidth -
+                            (bgMode == 'dark' && isLargeScreen ? deskGutters : 0),
+                      );
 
                               return ExitConfirmWrapper(
                                 child: Scaffold(
@@ -10708,11 +12101,10 @@ class _HomeScreenState extends State<HomeScreen>
                                   resizeToAvoidBottomInset: false,
                                   backgroundColor: Colors.transparent,
                                   body: TTDesktopSplitMotion(
+                                    viewportWidth: screenWidth,
                                     left: safeContentLeft,
                                     right: safeContentRight,
-                                    mv: layoutShowMvDrawer
-                                        ? safeContentRight
-                                        : 0,
+                            mv: layoutShowMvDrawer ? rightPanelPaintWidth : 0,
                                     duration:
                                         (_loadingChromeLocked ||
                                             !_historyDrawerAnimationsEnabled ||
@@ -10720,36 +12112,15 @@ class _HomeScreenState extends State<HomeScreen>
                                             !isHistoryDrawerHostOwner ||
                                             isAnySideDrawerLiveResizing ||
                                             reducePanelMotion ||
-                                            (lyricsExpanded &&
-                                                _mvLyricsRoute
-                                                        ?.animation
-                                                        ?.status !=
+                                            (_mvLyricsRoute != null &&
+                                        _mvLyricsRoute?.animation?.status !=
                                                     AnimationStatus.completed))
                                         ? Duration.zero
-                                        : const Duration(milliseconds: 350),
+                                        : TTDesktopSplitMotion.defaultDuration,
                                     child: Stack(
+                              fit: StackFit.expand,
                                       clipBehavior: Clip.none,
                                       children: [
-                                        if (bgMode == 'dark')
-                                          Container(
-                                            color: kTTDarkBackgroundColor,
-                                          ),
-                                        if (bgMode == 'light')
-                                          Container(color: kTTLightBackground),
-                                        if (bgMode == 'rgb')
-                                          const TTPerformanceAwareAnimatedLayer(
-                                            animatedChild: RgbFlowBackground(),
-                                          ),
-                                        if (bgMode == 'custom' &&
-                                            customBgPath != null)
-                                          TTPerformanceAwareImageLayer(
-                                            sigma: customBgBlur,
-                                            child:
-                                                TTResilientCustomBackgroundView(
-                                                  path: customBgPath,
-                                                ),
-                                          ),
-                                        Container(color: scaffoldBg),
                                         Positioned(
                                           left: 0,
                                           top: 0,
@@ -10761,13 +12132,11 @@ class _HomeScreenState extends State<HomeScreen>
                                         TTDesktopSplitPane(
                                           pane: TTSplitPane.content,
                                           top: kTTUnifiedTopBarHeight,
-                                          ignoreContentInsets:
-                                              _loadingChromeLocked,
+                                  ignoreContentInsets: _loadingChromeLocked,
                                           child: Builder(
                                             builder: (context) {
                                               final framed =
-                                                  bgMode == 'dark' &&
-                                                  isLargeScreen;
+                                          bgMode == 'dark' && isLargeScreen;
                                               final leftGutter =
                                                   !_loadingChromeLocked &&
                                                       safeContentLeft > 0
@@ -10790,20 +12159,49 @@ class _HomeScreenState extends State<HomeScreen>
                                               final Widget centerBody =
                                                   TTDesktopSplitContentViewport(
                                                     targetWidth: targetWidth,
-                                                    child:
-                                                        _TTStableNestedNavigatorHost(
-                                                          activeIndex:
-                                                              _currentTabIndex,
-                                                          navigators: pages,
-                                                        ),
+                                                    resizeWithPane: workspaceOwner,
+                                            child: TTAiWorkspaceMount(
+                                              openChat: _openAiFromTopBar,
+                                              active: workspaceOwner,
+                                              open: workspaceVisible,
+                                              setWorkbench: _showAiDesk,
+                                              selectWorkbench: _selectAiDesk,
+                                              workbenchRevision: () =>
+                                                  _deskIntentRevision,
+                                              closeWorkbench: _collapseAiDesk,
+                                              workbenchOpen:
+                                                  showDesk && desk != null,
+                                              requestWorkbench:
+                                                  showDesk && desk == null,
+                                              openInitially:
+                                                  workspaceOwner &&
+                                                  effectiveShowHistoryDrawer,
+                                              expandRail: _expandAiRail,
+                                              collapseRail: () =>
+                                                  _toggleHistoryScale(false),
+                                              setRail: _setAiWorkspaceRail,
+                                              child: TTMvLyricsStage(
+                                                leading: leading,
+                                                trailing: trailing,
+                                                travel: travel,
+                                                framed: framedLyrics,
+                                                exposure: lyricMotion,
+                                                pageColor: framedLyrics
+                                                    ? kTTDarkBackgroundColor
+                                                    : Colors.transparent,
+                                                child: _TTStableNestedNavigatorHost(
+                                                  activeIndex: _currentTabIndex,
+                                                  navigators: pages,
+                                                ),
+                                              ),
+                                            ),
                                                   );
                                               // 深色大屏：主内容做成 Spotify 式圆角卡片，
                                               // 四周留纯黑间距。外层 Container 铺纯黑作为
                                               // 无缝黑缝，ClipRRect 圆角，内层 ColoredBox
                                               // 补回 0xFF121212 卡面（原来靠壳层填充透出），
                                               // 保证卡面与黑缝有层次且无漏光。
-                                              if (bgMode == 'dark' &&
-                                                  isLargeScreen) {
+                                      if (bgMode == 'dark' && isLargeScreen) {
                                                 return TTHomeContentPanel(
                                                   key: const ValueKey(
                                                     'home-content-panel',
@@ -10839,12 +12237,8 @@ class _HomeScreenState extends State<HomeScreen>
                                           child: AnimatedBuilder(
                                             animation: Listenable.merge([
                                               _navigationChrome,
-                                              TTPlayer
-                                                  .instance
-                                                  .nowPlayingRevision,
-                                              TTPlayer
-                                                  .instance
-                                                  .currentSongSignal,
+                                      TTPlayer.instance.nowPlayingRevision,
+                                      TTPlayer.instance.currentSongSignal,
                                               TTPlayer.instance.isPlaying,
                                             ]),
                                             builder: (context, _) {
@@ -10880,24 +12274,66 @@ class _HomeScreenState extends State<HomeScreen>
 
                                         TTDesktopSplitPane(
                                           pane: TTSplitPane.mv,
+                                          contentOwner: workspaceOwner &&
+                                                  !layoutShowQueuePanel &&
+                                                  !mvPanelOpen
+                                              ? (_aiAccountRevision.value, desk)
+                                              : null,
                                           top: kTTUnifiedTopBarHeight,
                                           visible: layoutShowMvDrawer,
                                           layoutWidth: rightPanelPaintWidth,
-                                          child: RepaintBoundary(
-                                            child: Material(
-                                              color: Colors.black,
-                                              child: AnimatedBuilder(
-                                                animation: _navigationChrome,
-                                                builder: (context, _) {
-                                                  final Widget
-                                                  mvContent = (MvDrawer(
+                                          paintAtLayoutWidth:
+                                              lyricMotion != null && sourceLayout.showMv,
+                                          child: FadeTransition(
+                                            opacity: lyricMotion == null
+                                                ? kAlwaysCompleteAnimation
+                                                : ReverseAnimation(lyricMotion),
+                                            child: RepaintBoundary(
+                                              child: Material(
+                                                color: lyricMotion == null
+                                                    ? TTPageBackground.color(context, Colors.black)
+                                                    : Colors.transparent,
+                                                animationDuration: Duration.zero,
+                                                child: AnimatedBuilder(
+                                                  animation: _navigationChrome,
+                                                  builder: (context, _) {
+                                          final mvContent = TTAiMvPanelSlot(
+                                            showTools: showDesk,
+                                            tools: _aiDesks.isEmpty
+                                                ? null
+                                                : _aiPanelAbovePlayer(
+                                                    TTAiWorkbenchStack(
+                                                      desks: _aiDesks,
+                                                      active: showDesk
+                                                          ? desk
+                                                          : null,
+                                                      fullscreen:
+                                                          deskFullscreen,
+                                                      onCollapse:
+                                                          _collapseAiDesk,
+                                                      onFullscreen: () {
+                                                        if (autoDeskFull) {
+                                                          _collapseAiDesk();
+                                                        } else {
+                                                          setState(() {
+                                                            _deskFull =
+                                                                !_deskFull;
+                                                            desk?.fullscreen =
+                                                                _deskFull;
+                                                          });
+                                                        }
+                                                      },
+                                                    ),
+                                                  ),
+                                            media: MvDrawer(
+                                              key: _mvLyricsPreviewKey,
+                                              showPinnedHeaderShadow:
+                                                  !_isHomeRootVisible,
                                                     showResizeHandle: false,
-                                                    loading:
-                                                        _loadingChromeLocked,
-                                                    isVisible:
-                                                        layoutShowMvDrawer,
-                                                    layoutWidth:
-                                                        rightPanelPaintWidth,
+                                              loading: _loadingChromeLocked,
+                                              isVisible: mediaVisible,
+                                              lyricsExposure: lyricMotion,
+                                              layoutWidth: rightPanelPaintWidth,
                                                     maxLayoutWidth:
                                                         TTHomeSidePanelLayout.rightPanelMaxWidth(
                                                           screenWidth,
@@ -10906,13 +12342,11 @@ class _HomeScreenState extends State<HomeScreen>
                                                                     .historyRailWidth
                                                               : 0,
                                                         ),
-                                                    onNestedPush:
-                                                        (page, routeName) =>
+                                              onNestedPush: (page, routeName) =>
                                                             _nestedPush(
                                                               context,
                                                               page,
-                                                              routeName:
-                                                                  routeName,
+                                                    routeName: routeName,
                                                             ),
                                                     onBrowseSearch: () =>
                                                         _openSearchFromTopBar(
@@ -10924,14 +12358,14 @@ class _HomeScreenState extends State<HomeScreen>
                                                         _activeNestedRouteName,
                                                     onNestedPop:
                                                         _popActiveNestedRouteIfMatches,
-                                                  ));
+                                            ),
+                                          );
                                                   // 深色大屏：MV 面板圆角卡片，内侧贴主内容留半间距，
                                                   // 外侧贴窗口留整间距；Material 的纯黑透出为无缝黑缝。
                                                   if (bgMode == 'dark' &&
                                                       isLargeScreen) {
                                                     return Padding(
-                                                      padding:
-                                                          EdgeInsets.fromLTRB(
+                                              padding: EdgeInsets.fromLTRB(
                                                             kTTPanelSeam / 2,
                                                             kTTPanelGutter,
                                                             kTTPanelGutter,
@@ -10939,15 +12373,15 @@ class _HomeScreenState extends State<HomeScreen>
                                                           ),
                                                       child: TTPanelPixelSnap(
                                                         child: _TTHomePanelClip(
-                                                          loading:
-                                                              _loadingChromeLocked,
+                                                  loading: _loadingChromeLocked,
                                                           child: mvContent,
                                                         ),
                                                       ),
                                                     );
                                                   }
                                                   return mvContent;
-                                                },
+                                                  },
+                                                ),
                                               ),
                                             ),
                                           ),
@@ -10967,28 +12401,20 @@ class _HomeScreenState extends State<HomeScreen>
                                               reverseDuration: const Duration(
                                                 milliseconds: 220,
                                               ),
-                                              switchInCurve:
-                                                  Curves.easeOutCubic,
-                                              switchOutCurve:
-                                                  Curves.easeInCubic,
-                                              transitionBuilder:
-                                                  (child, animation) {
-                                                    final Animation<double>
-                                                    curved = CurvedAnimation(
+                                      switchInCurve: Curves.easeOutCubic,
+                                      switchOutCurve: Curves.easeInCubic,
+                                      transitionBuilder: (child, animation) {
+                                        final Animation<double> curved =
+                                            CurvedAnimation(
                                                       parent: animation,
-                                                      curve:
-                                                          Curves.easeOutCubic,
-                                                      reverseCurve:
-                                                          Curves.easeInCubic,
+                                              curve: Curves.easeOutCubic,
+                                              reverseCurve: Curves.easeInCubic,
                                                     );
                                                     return FadeTransition(
                                                       opacity: curved,
                                                       child: SlideTransition(
                                                         position: Tween<Offset>(
-                                                          begin: const Offset(
-                                                            0.035,
-                                                            0.0,
-                                                          ),
+                                              begin: const Offset(0.035, 0.0),
                                                           end: Offset.zero,
                                                         ).animate(curved),
                                                         child: child,
@@ -10997,23 +12423,19 @@ class _HomeScreenState extends State<HomeScreen>
                                                   },
                                               child: layoutShowQueuePanel
                                                   ? RepaintBoundary(
-                                                      key:
-                                                          const ValueKey<
-                                                            String
-                                                          >(
+                                              key: const ValueKey<String>(
                                                             'global-queue-panel',
                                                           ),
                                                       child:
                                                           (bgMode == 'dark' &&
                                                               isLargeScreen)
                                                           ? Container(
-                                                              color:
-                                                                  const Color(
+                                                      color: const Color(
                                                                     0xFF000000,
                                                                   ),
-                                                              padding: EdgeInsets.fromLTRB(
-                                                                kTTPanelSeam /
-                                                                    2,
+                                                      padding:
+                                                          EdgeInsets.fromLTRB(
+                                                            kTTPanelSeam / 2,
                                                                 kTTPanelGutter,
                                                                 kTTPanelGutter,
                                                                 kTTPanelGutter,
@@ -11022,7 +12444,8 @@ class _HomeScreenState extends State<HomeScreen>
                                                                 child: _TTHomePanelClip(
                                                                   loading:
                                                                       _loadingChromeLocked,
-                                                                  child: _buildRightActionPanel(
+                                                          child:
+                                                              _buildRightActionPanel(
                                                                     isLight,
                                                                     maxWidth:
                                                                         queueMaxWidth,
@@ -11032,8 +12455,7 @@ class _HomeScreenState extends State<HomeScreen>
                                                             )
                                                           : _buildRightActionPanel(
                                                               isLight,
-                                                              maxWidth:
-                                                                  queueMaxWidth,
+                                                      maxWidth: queueMaxWidth,
                                                             ),
                                                     )
                                                   : const SizedBox.shrink(
@@ -11047,27 +12469,37 @@ class _HomeScreenState extends State<HomeScreen>
 
                                         TTDesktopSplitPane(
                                           pane: TTSplitPane.history,
+                                          contentOwner: workspaceOwner
+                                              ? _aiAccountRevision.value
+                                              : null,
                                           top: kTTUnifiedTopBarHeight,
                                           visible: layoutShowHistoryDrawer,
                                           layoutWidth: historyPaintWidth,
-                                          child: TTPanelWidthViewport(
-                                            width: historyPaintWidth,
+                                          paintAtLayoutWidth:
+                                              lyricMotion != null && sourceLayout.showHistory,
+                                          child: AnimatedBuilder(
+                                            animation: lyricMotion ?? kAlwaysDismissedAnimation,
+                                            builder: (context, child) => Transform.translate(
+                                              offset: lyricMotion?.workspaceOffset(travel, leading) ??
+                                                  Offset.zero,
+                                              child: child,
+                                            ),
                                             child: RepaintBoundary(
                                               child: Material(
-                                                color: Colors.black,
+                                        color: TTPageBackground.color(
+                                          context,
+                                          Colors.black,
+                                        ),
                                                 child: Builder(
                                                   builder: (context) {
-                                                    final Widget
-                                                    sidebarContent =
+                                            final Widget musicLibraryContent =
                                                         (isLargeScreen &&
                                                             isHistoryDrawerHostOwner)
                                                         ? TTLibraryDropZone(
-                                                            accentColor:
-                                                                accentColor,
+                                                    accentColor: accentColor,
                                                             onAccept:
                                                                 _pinFromHomeCardDrag,
-                                                            canAccept:
-                                                                _canPinInSidebar,
+                                                    canAccept: _canPinInSidebar,
                                                             onAcceptAt:
                                                                 (
                                                                   TTHomeCardDragData
@@ -11076,12 +12508,10 @@ class _HomeScreenState extends State<HomeScreen>
                                                                 ) =>
                                                                     _pinFromHomeCardDrag(
                                                                       data,
-                                                                      index:
-                                                                          index,
+                                                              index: index,
                                                                     ),
                                                             child: HistoryDrawer(
-                                                              showResizeHandle:
-                                                                  false,
+                                                      showResizeHandle: false,
                                                               layoutWidth:
                                                                   historyPaintWidth,
                                                               onToggleScale: () =>
@@ -11109,14 +12539,37 @@ class _HomeScreenState extends State<HomeScreen>
                                                               onOpenSearchCollection:
                                                                   _openMusicCollectionSearchEntry,
                                                               libraryMode: true,
+                                                      libraryScopeKey:
+                                                          _isLocalPlaybackMode
+                                                          ? 'local'
+                                                          : _accountScopedCachePrefix(
+                                                              currentAPI,
+                                                            ),
+                                                      libraryService:
+                                                          _isLocalPlaybackMode
+                                                          ? 'local'
+                                                          : currentAPI
+                                                                .serviceName,
                                                               onCreatePlaylist:
                                                                   _isLocalPlaybackMode
                                                                   ? null
                                                                   : _createSidebarPlaylist,
                                                               onManageLibraryAt:
                                                                   _openLibraryManagement,
-                                                              onImportPlaylist: _isLocalPlaybackMode ? null : () => _openPlaylistTransfer(false),
-                                                              onExportPlaylist: _isLocalPlaybackMode ? null : () => _openPlaylistTransfer(true),
+                                                      onImportPlaylist:
+                                                          _canImportPlaylist
+                                                          ? () =>
+                                                                _openPlaylistTransfer(
+                                                                  false,
+                                                                )
+                                                          : null,
+                                                      onExportPlaylist:
+                                                          _isLocalPlaybackMode
+                                                          ? null
+                                                          : () =>
+                                                                _openPlaylistTransfer(
+                                                                  true,
+                                                                ),
                                                               onOpenAllSongs:
                                                                   _openAllLibrarySongs,
                                                               libraryCollectionsBuilder:
@@ -11128,15 +12581,15 @@ class _HomeScreenState extends State<HomeScreen>
                                                               loading:
                                                                   _loadingChromeLocked,
                                                               isVisible:
-                                                                  layoutShowHistoryDrawer,
+                                                          layoutShowHistoryDrawer &&
+                                                          !workspaceVisible,
                                                               onOpenPage:
                                                                   _openHistoryPageInsideContent,
                                                               onOpenProfile: () =>
                                                                   _nestedPush(
                                                                     context,
                                                                     UserProfileScreen(
-                                                                      isLight:
-                                                                          isLight,
+                                                              isLight: isLight,
                                                                     ),
                                                                     routeName:
                                                                         'UserProfileScreen',
@@ -11146,14 +12599,37 @@ class _HomeScreenState extends State<HomeScreen>
                                                             ),
                                                           )
                                                         : const SizedBox.shrink();
+                                            final sidebarContent = Stack(
+                                              fit: StackFit.expand,
+                                              children: [
+                                                Offstage(
+                                                  offstage: workspaceVisible,
+                                                  child: TickerMode(
+                                                    enabled: !workspaceVisible,
+                                                    child: TTPanelWidthViewport(
+                                                      width: historyContentWidth,
+                                                      child: musicLibraryContent,
+                                                    ),
+                                                  ),
+                                                ),
+                                                if (workspaceVisible)
+                                                  _aiPanelAbovePlayer(
+                                                    TTDesktopRailTransition(
+                                                      width: historyContentWidth,
+                                                      compact: historyPaintWidth <=
+                                                          TTCollectionSidebarMetrics.compactBreakpoint,
+                                                      child: workspaceRail,
+                                                    ),
+                                                  ),
+                                              ],
+                                            );
                                                     // 深色大屏：左侧音乐库圆角卡片，外侧贴窗口留整间距，
                                                     // 内侧贴主内容留半间距；Material 纯黑透出为无缝黑缝。
                                                     if (bgMode == 'dark' &&
                                                         isLargeScreen &&
                                                         isHistoryDrawerHostOwner) {
                                                       return Padding(
-                                                        padding:
-                                                            EdgeInsets.fromLTRB(
+                                                padding: EdgeInsets.fromLTRB(
                                                               kTTPanelGutter,
                                                               kTTPanelGutter,
                                                               kTTPanelSeam / 2,
@@ -11163,8 +12639,7 @@ class _HomeScreenState extends State<HomeScreen>
                                                           child: _TTHomePanelClip(
                                                             loading:
                                                                 _loadingChromeLocked,
-                                                            child:
-                                                                sidebarContent,
+                                                    child: sidebarContent,
                                                           ),
                                                         ),
                                                       );
@@ -11177,12 +12652,11 @@ class _HomeScreenState extends State<HomeScreen>
                                           ),
                                         ),
 
-                                        for (final right in [false, true])
+                                for (final right in const [false, true])
                                           TTDesktopSplitHandle(
                                             right: right,
                                             top:
-                                                kTTUnifiedTopBarHeight +
-                                                kTTPanelGutter,
+                                        kTTUnifiedTopBarHeight + kTTPanelGutter,
                                             bottom:
                                                 kTTPanelGutter +
                                                 TTPageBottomSpace.forShell(
@@ -11204,19 +12678,24 @@ class _HomeScreenState extends State<HomeScreen>
                                                           .value ==
                                                       kMiniPlayerLayoutAppleWaveform,
                                                 ),
-                                            builder: (context, paintWidth) => TTHomePanelDivider(
+                                    builder: (context, paintWidth) =>
+                                        TTHomePanelDivider(
                                               key: ValueKey(
                                                 right
                                                     ? 'home-mv-divider'
                                                     : 'home-history-divider',
                                               ),
                                               mv: right,
+                                          workspace: right
+                                              ? showDesk
+                                              : workspaceVisible,
                                               centerLine: true,
                                               width: paintWidth,
                                               enabled:
                                                   !_loadingChromeLocked &&
                                                   (right
-                                                      ? layoutShowMvDrawer
+                                                  ? layoutShowMvDrawer &&
+                                                        !deskFullscreen
                                                       : layoutShowHistoryDrawer),
                                               maxWidth: right
                                                   ? TTHomeSidePanelLayout.rightPanelMaxWidth(
@@ -11228,9 +12707,13 @@ class _HomeScreenState extends State<HomeScreen>
                                                     )
                                                   : null,
                                               onToggle: right
-                                                  ? () => GlobalMvManager
+                                              ? showDesk
+                                                    ? _collapseAiDesk
+                                                    : () => GlobalMvManager
                                                         .instance
-                                                        .setShowMvDrawer(false)
+                                                          .setShowMvDrawer(
+                                                            false,
+                                                          )
                                                   : () => _toggleHistoryScale(
                                                       historyPaintWidth <=
                                                           TTCollectionSidebarMetrics
@@ -11263,21 +12746,14 @@ class _HomeScreenState extends State<HomeScreen>
                                                             .isNotEmpty &&
                                                         !_hasRenderableLibrarySnapshot,
                                                     leftInset: safeContentLeft,
-                                                    rightInset:
-                                                        safeContentRight,
+                                            rightInset: safeContentRight,
                                                     title: _libraryGateTitle,
-                                                    subtitle:
-                                                        _libraryGateSubtitle,
-                                                    badge:
-                                                        _libraryGateEffectiveBadge,
-                                                    accountName:
-                                                        _isLocalPlaybackMode
+                                            subtitle: _libraryGateSubtitle,
+                                            badge: _libraryGateEffectiveBadge,
+                                            accountName: _isLocalPlaybackMode
                                                         ? 'Local Music'
-                                                        : (currentAPI
-                                                                  .account
-                                                                  .isNotEmpty
-                                                              ? currentAPI
-                                                                    .account
+                                                : (currentAPI.account.isNotEmpty
+                                                      ? currentAPI.account
                                                               : 'Friend'),
                                                     localPlaybackMode:
                                                         _isLocalPlaybackMode,
@@ -11288,8 +12764,7 @@ class _HomeScreenState extends State<HomeScreen>
                                                         800.0,
                                                     // 手机端门禁只替换主页内容区，不再覆盖顶部 AppBar、
                                                     // 当前歌曲悬浮播放器和底部液态玻璃导航栏。
-                                                    topInset:
-                                                        (kTTUnifiedTopBarHeight),
+                                            topInset: (kTTUnifiedTopBarHeight),
                                                     bottomInset: (0.0),
                                                   )
                                                 : const SizedBox.shrink(),
@@ -11308,9 +12783,8 @@ class _HomeScreenState extends State<HomeScreen>
                                             return ValueListenableBuilder<
                                               Map<String, String>?
                                             >(
-                                              valueListenable: TTPlayer
-                                                  .instance
-                                                  .currentSongSignal,
+                                      valueListenable:
+                                          TTPlayer.instance.currentSongSignal,
                                               builder: (context, song, __) {
                                                 if (!_loadingChromeLocked &&
                                                     (song == null ||
@@ -11322,8 +12796,7 @@ class _HomeScreenState extends State<HomeScreen>
                                                 }
                                                 return Builder(
                                                   builder: (context) {
-                                                    final double playerBottom =
-                                                        (0.0);
+                                            final double playerBottom = (0.0);
 
                                                     // 必须移动整个 Positioned 布局盒，而不是仅在
                                                     // 播放器内部 Transform.translate。后者会让视觉
@@ -11348,8 +12821,7 @@ class _HomeScreenState extends State<HomeScreen>
                                                           child: (GlobalMiniPlayer(
                                                             loading:
                                                                 _loadingChromeLocked,
-                                                            globalSongs:
-                                                                nasSongs,
+                                                    globalSongs: nasSongs,
                                                             initialMemoryScope:
                                                                 _homePlaybackMemoryScope,
                                                             localPlaybackMode:
@@ -11361,8 +12833,16 @@ class _HomeScreenState extends State<HomeScreen>
                                                                 layoutShowQueuePanel,
                                                             onGlobalQueueTap:
                                                                 _toggleGlobalQueuePanel,
-                                                            onMvTap:
-                                                                _toggleMvFromTopBar,
+                                                    mvPanelOpen: mvPanelOpen,
+                                                    onMvTap: () =>
+                                                        _setMvPanelOpen(
+                                                          !mvPanelOpen,
+                                                        ),
+                                                    fullscreenLyricsOpen:
+                                                        _activeNestedRouteName ==
+                                                        TTMvLyricsRoute.routeName,
+                                                    onFullscreenLyricsTap:
+                                                        _toggleFullscreenLyrics,
                                                             onRefresh:
                                                                 _isLocalPlaybackMode
                                                                 ? _manualRefresh
@@ -11376,8 +12856,7 @@ class _HomeScreenState extends State<HomeScreen>
                                                                   label: '更新歌单',
                                                                 );
                                                                 setState(() {
-                                                                  nasPlaylists
-                                                                      .insert(
+                                                          nasPlaylists.insert(
                                                                         0,
                                                                         newPlaylist,
                                                                       );
@@ -11393,10 +12872,7 @@ class _HomeScreenState extends State<HomeScreen>
                                                               }
                                                             },
                                                             onNestedPush:
-                                                                (
-                                                                  page,
-                                                                  routeName,
-                                                                ) {
+                                                        (page, routeName) {
                                                                   _nestedPush(
                                                                     context,
                                                                     page,
@@ -11428,16 +12904,13 @@ class _HomeScreenState extends State<HomeScreen>
                     },
                   );
                 },
-              );
-            },
-          );
-        },
       ),
     );
     return TTBatchPanelScope(
       controller: _batchPanel,
       available: isLargeScreen && !_loadingChromeLocked,
       child: TTArtistNavigationScope(
+        spokenActions: _playingSpokenActions,
         onNestedPush: (page, routeName) {
           if (mounted) _nestedPush(context, page, routeName: routeName);
         },
@@ -11456,7 +12929,7 @@ class _HomeScreenState extends State<HomeScreen>
                 _loadingChromeLocked &&
                 _lastLibraryBootError.trim().isNotEmpty &&
                 !_hasRenderableLibrarySnapshot,
-            child: shell,
+            child: TTThemeBackground(child: shell),
           ),
         ),
       ),
@@ -11473,14 +12946,12 @@ class _HomeScreenState extends State<HomeScreen>
     Color dividerColor,
     bool isLargeScreen, {
     required bool interactionLocked,
-  }) => ListenableBuilder(
-    listenable: _homePageRefreshController,
-    builder: (context, _) => TTPageLoadingGate(
-      // Startup is owned by the shell overlay. The resident Navigator does not
-      // rebuild when startup chrome changes; copying that flag here can latch
-      // a second skeleton indefinitely after the shell has already unlocked.
-      loading: _homePageRefreshController.isVisibleRefreshing,
-      child: _buildHomeReadyContent(
+  }) {
+    final categories = ValueListenableBuilder<TTHomeSelection>(
+      valueListenable: _homeCategory,
+      builder: (context, selection, _) {
+        Widget ready({bool musicOnly = false}) {
+          final content = _buildHomeReadyContent(
         context,
         isLight,
         mainText,
@@ -11490,9 +12961,46 @@ class _HomeScreenState extends State<HomeScreen>
         dividerColor,
         isLargeScreen,
         interactionLocked: interactionLocked,
+            musicOnly: musicOnly,
+          );
+          return widget.platformAccount == null
+              ? content
+              : TTHomePlatformContentGate(
+                  session: widget.platformAccount!,
+                  child: content,
+                );
+        }
+
+        return _usesHomeCategories
+            ? TTHomeCategoryView(
+                session: _spokenSession,
+                selection: selection,
+                isLight: isLight,
+                onChanged: _selectHomeCategory,
+                builder: (selected) =>
+                    selected.following ||
+                        selected.category == TTHomeCategory.podcast ||
+                        selected.category == TTHomeCategory.audiobook
+                    ? _homeCategoryBody(selected)
+                    : ready(
+                        musicOnly: selected.category == TTHomeCategory.music,
       ),
+              )
+            : ready();
+      },
+    );
+    // Platform sections already own their cold-start gate. A pull refresh
+    // leaves the live scroll view mounted, visible and interactive.
+    if (widget.platformAccount != null) return categories;
+    return ListenableBuilder(
+      listenable: _homePageRefreshController,
+      child: categories,
+      builder: (context, child) => TTPageLoadingGate(
+        loading: _homePageRefreshController.isVisibleRefreshing,
+        child: child!,
     ),
   );
+  }
 
   Widget _buildHomeReadyContent(
     BuildContext context,
@@ -11504,6 +13012,7 @@ class _HomeScreenState extends State<HomeScreen>
     Color dividerColor,
     bool isLargeScreen, {
     required bool interactionLocked,
+    bool musicOnly = false,
   }) {
     final double bottomContentPadding = TTPageBottomSpace.padding(context);
     const double contentTopInset = 0.0;
@@ -11518,6 +13027,7 @@ class _HomeScreenState extends State<HomeScreen>
         child: Stack(
           fit: StackFit.expand,
           children: <Widget>[
+            if (!_usesHomeCategories)
             Positioned.fill(
               child: TTGlobalArtworkGradientLayer(isLight: isLight),
             ),
@@ -11534,18 +13044,22 @@ class _HomeScreenState extends State<HomeScreen>
                       controller: _homeScrollController,
                       cacheExtent: _homeVerticalCacheExtent(context),
                       physics: const TTScrollPhysics(alwaysScrollable: true),
-                      slivers: <Widget>[
+                      slivers:
+                          <Widget>[
                         TTSliverNetworkRefreshControl(
                           key: const ValueKey<String>(
                             'home-native-refresh-sliver',
                           ),
                           controller: _homePageRefreshController,
+                                  blocksPage: widget.platformAccount == null,
                           onRefresh: _manualRefresh,
                           isLight: isLight,
-                          policy: TTSliverNetworkRefreshPolicy.homeDetached,
+                                  policy:
+                                      TTSliverNetworkRefreshPolicy.homeDetached,
                         ),
 
                         // Three pane headers share their first-row axis.
+                                if (!_usesHomeCategories)
                         _buildPinnedStatChipBarSliver(
                           context,
                           isLight: isLight,
@@ -11561,12 +13075,22 @@ class _HomeScreenState extends State<HomeScreen>
                           isLargeScreen: isLargeScreen,
                         ),
 
+                                if (widget.platformAccount?.platform ==
+                                    TTMusicPlatform.netease)
+                                  SliverToBoxAdapter(
+                                    child: _buildNeteaseFeaturedSection(
+                                      isLight,
+                                    ),
+                                  ),
+
+                                if (widget.platformAccount == null)
                         ListenableBuilder(
                           listenable: Listenable.merge([
                             _homeDataUpdateTrigger,
                             _recentAlbumUpdateTrigger,
                           ]),
-                          builder: (BuildContext context, Widget? child) {
+                                    builder:
+                                        (BuildContext context, Widget? child) {
                             return _buildLazyHomeBoxSliver((
                               BuildContext sliverContext,
                             ) {
@@ -11581,6 +13105,40 @@ class _HomeScreenState extends State<HomeScreen>
                           },
                         ),
 
+                                if (widget.platformAccount != null) ...[
+                                  SliverToBoxAdapter(
+                                    child: _buildPlatformLibraryPlaylists(
+                                      context,
+                                      owned: true,
+                                      isLight: isLight,
+                                    ),
+                                  ),
+                                  _buildNativePlatformHomeSliver(
+                                    context,
+                                    isLight: isLight,
+                                    musicOnly: musicOnly,
+                                  ),
+                                  if (widget.platformAccount!.platform ==
+                                          TTMusicPlatform.qq ||
+                                      widget.platformAccount!.platform ==
+                                          TTMusicPlatform.kugou)
+                                    SliverToBoxAdapter(
+                                      child: TTHomeRecentlyPlayed(
+                                        localPlaybackMode: false,
+                                        isLight: isLight,
+                                        collectionCardBuilder:
+                                            _buildRecentCollectionCard,
+                                        onShowAll: _openRecentPlaybackBrowse,
+                                      ),
+                                    ),
+                                  SliverToBoxAdapter(
+                                    child: _buildPlatformLibraryPlaylists(
+                                      context,
+                                      owned: false,
+                                      isLight: isLight,
+                                    ),
+                                  ),
+                                ] else
                         SliverToBoxAdapter(
                           child: _buildDailyMixSection(
                             context,
@@ -11588,14 +13146,14 @@ class _HomeScreenState extends State<HomeScreen>
                           ),
                         ),
 
+                                if (widget.platformAccount == null)
                         SliverToBoxAdapter(
-                          child: TTNeteaseFeaturedSection(
-                            isLight: isLight,
-                            onOpen: (kind) => _openNeteaseFeatured(context, kind),
-                            onPlay: (kind) => _playNeteaseFeatured(context, kind),
+                                    child: _buildNeteaseFeaturedSection(
+                                      isLight,
                           ),
                         ),
 
+                                if (widget.platformAccount == null)
                         SliverToBoxAdapter(
                           child: _isLocalPlaybackMode
                               ? _buildSectionHeader(
@@ -11605,16 +13163,21 @@ class _HomeScreenState extends State<HomeScreen>
                                   accentColor,
                                   showAll: true,
                                   onTapAll: () =>
-                                      _openHomePlaylistsBrowse(context),
+                                                _openHomePlaylistsBrowse(
+                                                  context,
+                                                ),
                                 )
                               : TTHomeSectionHeader(
                                   title: '你的热门歌单',
                                   subtitle: '根据你最爱的歌曲',
                                   isLight: isLight,
                                   onShowAll: () =>
-                                      _openHomePlaylistsBrowse(context),
+                                                _openHomePlaylistsBrowse(
+                                                  context,
                                 ),
                         ),
+                                  ),
+                                if (widget.platformAccount == null)
                         _buildPopularPlaylistsRailSliver(
                           context,
                           isLight: isLight,
@@ -11622,15 +13185,18 @@ class _HomeScreenState extends State<HomeScreen>
                           subText: subText,
                         ),
 
+                                if (widget.platformAccount == null)
                         SliverToBoxAdapter(
                           child: TTHomeRecentlyPlayed(
                             localPlaybackMode: _isLocalPlaybackMode,
                             isLight: isLight,
-                            collectionCardBuilder: _buildRecentCollectionCard,
+                                      collectionCardBuilder:
+                                          _buildRecentCollectionCard,
                             onShowAll: _openRecentPlaybackBrowse,
                           ),
                         ),
 
+                                if (widget.platformAccount == null)
                         SliverToBoxAdapter(
                           child: _buildSectionHeader(
                             context,
@@ -11639,6 +13205,7 @@ class _HomeScreenState extends State<HomeScreen>
                             accentColor,
                           ),
                         ),
+                                if (widget.platformAccount == null)
                         _buildMostPlayedGridSliver(
                           context,
                           isLight,
@@ -11647,6 +13214,7 @@ class _HomeScreenState extends State<HomeScreen>
                           subText,
                         ),
 
+                                if (widget.platformAccount == null)
                         _buildNetworkPlaylistsSliver(
                           context,
                           isLight: isLight,
@@ -11654,6 +13222,7 @@ class _HomeScreenState extends State<HomeScreen>
                           accentColor: accentColor,
                         ),
 
+                                if (widget.platformAccount == null)
                         ValueListenableBuilder<int>(
                           valueListenable: _homeDataUpdateTrigger,
                           builder:
@@ -11716,7 +13285,7 @@ class _HomeScreenState extends State<HomeScreen>
                             mainText,
                             subText,
                           ),
-                        ] else
+                                ] else if (widget.platformAccount == null)
                           _buildFeaturedAndAlbumsSectionSliver(
                             context,
                             isLight: isLight,
@@ -11725,7 +13294,8 @@ class _HomeScreenState extends State<HomeScreen>
                             accentColor: accentColor,
                           ),
 
-                        if (!_isLocalPlaybackMode)
+                                if (!_isLocalPlaybackMode &&
+                                    widget.platformAccount == null)
                           ..._buildFavoriteSongsSectionSlivers(
                             context,
                             isLight: isLight,
@@ -11734,7 +13304,8 @@ class _HomeScreenState extends State<HomeScreen>
                             accentColor: accentColor,
                           ),
 
-                        if (!_isLocalPlaybackMode)
+                                if (!_isLocalPlaybackMode &&
+                                    widget.platformAccount == null)
                           ValueListenableBuilder<int>(
                             valueListenable: _homeDataUpdateTrigger,
                             builder:
@@ -11755,20 +13326,27 @@ class _HomeScreenState extends State<HomeScreen>
                                 },
                           ),
 
+                                if (widget.platformAccount case final platform?)
+                                  _buildPlatformForYouSliver(platform, isLight),
                         SliverToBoxAdapter(
                           child: SizedBox(height: bottomContentPadding),
                         ),
-                      ].indexed.map((entry) {
+                              ].indexed
+                              .map((entry) {
                         // Refresh/pinned chrome own their native geometry;
                         // content sections preserve the reader's visual anchor.
                         if (entry.$1 < 2) return entry.$2;
                         return TTHomeStableSliver(
                           key: entry.$2.key == null
                               ? null
-                              : ValueKey(('home-stable-section', entry.$2.key)),
+                                      : ValueKey((
+                                          'home-stable-section',
+                                          entry.$2.key,
+                                        )),
                           sliver: entry.$2,
                         );
-                      }).toList(growable: false),
+                              })
+                              .toList(growable: false),
                     ),
                   ),
                 ),
@@ -11887,15 +13465,28 @@ class _HomeScreenState extends State<HomeScreen>
     required bool isLight,
     required Color mainText,
   }) {
-    final List<Map<String, Object>> stats = _buildHomeStatsData();
-
     final Widget chips = Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: TTHomeMediaLayout.sectionHorizontalPadding,
       ),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: _buildStatChipRow(stats, isLight: isLight, mainText: mainText),
+        child: _usesHomeCategories
+            ? TTHomeCategoryBar(
+                category:
+                    widget.platformAccount?.platform.isSpokenOnlyHome == true
+                    ? TTHomeCategory.podcast
+                    : TTHomeCategory.all,
+                categories: ttHomeCategories(widget.platformAccount?.platform),
+                isLight: isLight,
+                onSelected: (category) =>
+                    _selectHomeCategory(TTHomeSelection(category)),
+              )
+            : _buildStatChipRow(
+                _buildHomeStatsData(),
+                isLight: isLight,
+                mainText: mainText,
+              ),
       ),
     );
 
@@ -11956,8 +13547,7 @@ class _HomeScreenState extends State<HomeScreen>
                       borderRadius: TTCornerRadius.all,
                       layout: TTCardGateLayout.playlistRail,
                       semanticLabel: '你的热门歌单',
-                      child: _buildHomeMediaRail(
-                        sliverContext,
+                      child: TTHomeMediaRail(
                         controller: _homePopularPlaylistsRailController,
                         storageKey: 'home-popular-playlists-rail',
                         itemCount: homePopularPlaylists.length,
@@ -12012,8 +13602,7 @@ class _HomeScreenState extends State<HomeScreen>
           borderRadius: TTCornerRadius.all,
           layout: TTCardGateLayout.albumRail,
           semanticLabel: '最近添加',
-          child: _buildHomeMediaRail(
-            context,
+          child: TTHomeMediaRail(
             controller: _homeRecentAlbumsRailController,
             storageKey: 'home-recent-added-rail',
             itemCount: displayAlbums.length,
@@ -12064,8 +13653,7 @@ class _HomeScreenState extends State<HomeScreen>
           showAll: true,
           onTapAll: () => _openHomeArtistsBrowse(context),
         ),
-        _buildHomeMediaRail(
-          context,
+        TTHomeMediaRail(
           controller: _homeHotArtistsRailController,
           storageKey: 'home-hot-artists-rail',
           itemCount: displayArtists.length,
@@ -12225,11 +13813,11 @@ class _HomeScreenState extends State<HomeScreen>
           : serverScopeCurrent && player.serverPlaySyncUncertain
           ? '播放记录尚未确认，当前显示已读取的服务端次数'
           : null;
-      void retryStatistics() {
+      Future<void> retryStatistics() async {
         if (localCounts) {
-          unawaited(ready ? store.flush() : store.bind(scopeKey));
+          await (ready ? store.flush() : store.bind(scopeKey));
         } else {
-          unawaited(_manualRefresh());
+          await _manualRefresh();
         }
       }
 
@@ -12288,9 +13876,9 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                 ),
                 if (statisticsIssue != null)
-                  TextButton(
-                    onPressed: retryStatistics,
-                    child: Text(localCounts ? '重试' : '刷新'),
+                  TTSilentRecovery(
+                    operation: ('statistics', scopeKey),
+                    recover: retryStatistics,
                   ),
               ],
             ),
@@ -12313,9 +13901,9 @@ class _HomeScreenState extends State<HomeScreen>
                         style: TextStyle(color: subText),
                       ),
                     ),
-                    TextButton(
-                      onPressed: retryStatistics,
-                      child: Text(localCounts ? '重试' : '刷新'),
+                    TTSilentRecovery(
+                      operation: ('statistics', scopeKey),
+                      recover: retryStatistics,
                     ),
                   ],
                 ),
@@ -12442,6 +14030,23 @@ class _HomeScreenState extends State<HomeScreen>
   List<TTMusicCollectionSearchEntry> _sidebarLibraryEntries() {
     if (_isHomeInteractionLocked) return const [];
     _ensureHomeDerivedData();
+    final native = widget.platformAccount?.serviceName == 'netease';
+    final sections =
+        widget.platformAccount?.homeSections.value ??
+        const <TTPlatformHomeSection>[];
+    final artists =
+        sections
+            .where((section) => section.id == 'artists')
+            .firstOrNull
+            ?.rows ??
+        const <TTPlatformRow>[];
+    final albums = native
+        ? sections
+                  .where((section) => section.id == 'albums')
+                  .firstOrNull
+                  ?.rows ??
+              const <TTPlatformRow>[]
+        : nasAlbums;
     return <TTMusicCollectionSearchEntry>[
       for (final playlist in _buildSidebarPlaylists())
         TTMusicCollectionSearchEntry(
@@ -12451,6 +14056,16 @@ class _HomeScreenState extends State<HomeScreen>
           coverUrl: playlist['coverUrl'] ?? playlist['coverPath'] ?? '',
           source: playlist,
         ),
+      if (native)
+        for (final artist in artists)
+          TTMusicCollectionSearchEntry(
+            type: 'artist',
+            id: artist['id']!,
+            name: artist['name'] ?? '',
+            source: artist,
+            coverUrl: artist['coverUrl'] ?? '',
+          ),
+      if (!native)
       for (final artist in _cachedHomeArtists)
         TTMusicCollectionSearchEntry(
           type: 'artist',
@@ -12461,7 +14076,7 @@ class _HomeScreenState extends State<HomeScreen>
               ? (_cachedArtistCovers[artist] ?? '')
               : _resolveHomeRemoteArtistAvatarUrl(artist),
         ),
-      for (final album in nasAlbums)
+      for (final album in albums)
         TTMusicCollectionSearchEntry(
           type: 'album',
           id: _homeAlbumStableKey(album),
@@ -12488,7 +14103,14 @@ class _HomeScreenState extends State<HomeScreen>
           .where((p) => p['id'] == item['id'])
           .firstOrNull;
     }
-    if (type == 'artist') return {'name': item['name'] ?? item['id']};
+    if (type == 'artist') {
+      final entry = item['searchEntry'];
+      if (entry is TTMusicCollectionSearchEntry &&
+          entry.source is Map<String, String>) {
+        return entry.source as Map<String, String>;
+      }
+      return {'name': item['name'] ?? item['id']};
+    }
     if (type == 'album') {
       final entry = item['searchEntry'];
       if (entry is TTMusicCollectionSearchEntry &&
@@ -12540,12 +14162,22 @@ class _HomeScreenState extends State<HomeScreen>
         return;
       }
       _ensureHomeDerivedData();
-      final songs = item['type'] == 'artist'
+      var songs = item['type'] == 'artist'
           ? (_cachedHomeArtistSongs['${source['name']}'] ??
                 const <Map<String, String>>[])
           : _homeAlbumSongs(source);
+      final platform = widget.platformAccount;
+      if (item['type'] == 'artist' &&
+          songs.isEmpty &&
+          platform?.serviceName == 'netease' &&
+          source['ttPlatformScope'] == platform?.libraryScope) {
+        songs = await platform!.neteaseArtistSongs('${source['id']}');
+        if (!mounted || !identical(platform, TTPlatformSession.current)) return;
+      }
       if (item['type'] == 'album' &&
-          (songs.isEmpty || source['recentRemotePending'] == true)) {
+          (widget.platformAccount != null ||
+              songs.isEmpty ||
+              source['recentRemotePending'] == true)) {
         await _openPendingRecentAlbum(context, source, playAfterLoad: true);
         return;
       }
@@ -12609,11 +14241,9 @@ class _HomeScreenState extends State<HomeScreen>
         },
         onOpenLiked: () {
           Navigator.of(context, rootNavigator: true).pop();
-          _nestedPush(context, AllSongsScreen(
-            title: '已点赞的歌曲',
-            songs: List<Map<String, dynamic>>.from(TTPlayer.instance.getSortedLikedSongs(nasSongs)),
-            globalSongs: nasSongs,
-          ));
+          unawaited(
+            _openHomePlaylist(context, _buildGlobalLikedPlaylistNode()),
+          );
         },
       ),
     );
@@ -12626,49 +14256,90 @@ class _HomeScreenState extends State<HomeScreen>
       return;
     }
     if (_isLocalPlaybackMode) {
-      unawaited(showTTPlaylistDialog<void>(
-        context: context, barrierLabel: '关闭本地文件管理',
+      unawaited(
+        showTTPlaylistDialog<void>(
+          context: context,
+          barrierLabel: '关闭本地文件管理',
+          inputDialog: false,
         builder: (dialogContext) {
           final size = MediaQuery.sizeOf(dialogContext);
           return TTPlaylistDialogFrame(
             width: (size.width - 48).clamp(320.0, 920.0),
-            height: (size.height - 72).clamp(320.0, 820.0), child: page,
+              height: (size.height - 72).clamp(320.0, 820.0),
+              child: page,
           );
         },
-      ));
+        ),
+      );
       return;
     }
-    unawaited(TTPlaylistPopover.show(
+    unawaited(
+      TTPlaylistPopover.show(
       context: anchorContext,
       label: '管理歌单',
       builder: (_) => page,
-    ));
+      ),
+    );
   }
 
   bool _creatingSidebarPlaylist = false;
   bool _playlistTransferOpen = false;
+  TTPlaylistImportController? _playlistImport;
+
+  bool get _canImportPlaylist =>
+      !_isLocalPlaybackMode &&
+      (currentAPI.capabilities.canCreatePlaylist ||
+          currentAPI is TTPlatformSession &&
+              currentAPI.capabilities.canAddSongToPlaylist);
 
   Future<void> _openPlaylistTransfer(bool exportMode) async {
     if (_playlistTransferOpen || !_ensureHomeInteractive()) return;
+    if (!exportMode && !_canImportPlaylist) return;
     final api = currentAPI;
     final session = _buildCurrentSessionIdentity();
+    bool isCurrent() =>
+        mounted &&
+        session == _buildCurrentSessionIdentity() &&
+        identical(api, currentAPI);
     _playlistTransferOpen = true;
     _dismissGlobalSearchPanel();
     try {
-      await showDialog<void>(context: context, barrierDismissible: false,
-        builder: (_) => TTPlaylistTransferDialog(
-          api: api, library: nasSongs, exportMode: exportMode,
-          isCurrent: () => mounted && session == _buildCurrentSessionIdentity() && identical(api, currentAPI),
+      if (!exportMode) {
+        if (_playlistImport?.current != true) {
+          _playlistImport?.dispose();
+          _playlistImport = TTPlaylistImportController(
+            api: api,
+            library: () => nasSongs,
+            isCurrent: isCurrent,
+            onStarted: TTLibraryImportPrompt.dismiss,
           onImported: (playlist) {
-            if (!mounted || session != _buildCurrentSessionIdentity()) return;
+              if (!isCurrent()) return;
             PlaylistActionHelper.invalidatePlaylistCache();
+              if (api.capabilities.canCreatePlaylist) {
             globalPlaylistCreated.value = {
-              ...playlist, 'service': api.serviceName, 'sourceService': api.serviceName,
+                  ...playlist,
+                  'service': api.serviceName,
+                  'sourceService': api.serviceName,
             };
+              }
             unawaited(_manualRefresh());
           },
-        ));
-    } finally { _playlistTransferOpen = false; }
+          );
+        }
+        await _playlistImport!.open(
+          _activeNavigatorKey.currentState?.overlay?.context ?? context,
+        );
+        return;
+      }
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) =>
+            TTPlaylistTransferView.export(api: api, isCurrent: isCurrent),
+      );
+    } finally {
+      _playlistTransferOpen = false;
+    }
   }
 
   Future<void> _createSidebarPlaylist() async {
@@ -12684,18 +14355,55 @@ class _HomeScreenState extends State<HomeScreen>
     try {
       await showTTPlaylistDialog<void>(
         context: context,
+        inputDialog: true,
         builder: (dialogContext) => TTPlaylistDialogFrame(
           child: TTPlaylistCreateForm(
             showPlaylistType: api is SynologyAPI,
-            onSubmit: (draft) async {
+            onSubmit: (draft) => _submitSidebarPlaylist(api, session, draft),
+            onCancel: () =>
+                Navigator.of(dialogContext, rootNavigator: true).pop(),
+            onCreated: () =>
+                Navigator.of(dialogContext, rootNavigator: true).pop(),
+          ),
+        ),
+      );
+    } finally {
+      _creatingSidebarPlaylist = false;
+    }
+  }
+
+  Future<String?> _submitSidebarPlaylist(
+    MusicAPI api,
+    String session,
+    TTPlaylistDraft draft,
+  ) async {
               if (!mounted || session != _buildCurrentSessionIdentity())
                 return '登录状态已变化，请重新打开创建窗口';
-              final success = await api
-                  .createPlaylist(
+    if (api is TTPlatformSession) {
+      final id = await api.createVerifiedPlaylist(
                     draft.name,
-                    type: draft.type,
                     isPublic: draft.isPublic,
-                  )
+      );
+      if (mounted && identical(MusicAPI.platformAccount, api)) {
+        PlaylistActionHelper.invalidatePlaylistCache();
+        globalPlaylistCreated.value = {
+          'id': id,
+          'remotePlaylistId': id,
+          'name': draft.name,
+          'type': 'personal',
+          'canEdit': 'true',
+          'isOwner': 'true',
+          'ownerId': api.account,
+          'service': api.serviceName,
+          'source': api.serviceName,
+          'ttPlatformScope': api.libraryScope,
+        };
+        unawaited(_manualRefresh());
+      }
+      return null;
+    }
+    final success = await api
+        .createPlaylist(draft.name, type: draft.type, isPublic: draft.isPublic)
                   .timeout(const Duration(seconds: 45));
               if (!success) return '创建失败，请检查连接或歌单权限后重试';
               PlaylistActionHelper.invalidatePlaylistCache();
@@ -12711,17 +14419,6 @@ class _HomeScreenState extends State<HomeScreen>
                 unawaited(_manualRefresh());
               }
               return null;
-            },
-            onCancel: () =>
-                Navigator.of(dialogContext, rootNavigator: true).pop(),
-            onCreated: () =>
-                Navigator.of(dialogContext, rootNavigator: true).pop(),
-          ),
-        ),
-      );
-    } finally {
-      _creatingSidebarPlaylist = false;
-    }
   }
 
   void _openMusicCollectionSearchEntry(
@@ -12745,7 +14442,24 @@ class _HomeScreenState extends State<HomeScreen>
         case 'album':
           _openAlbumFromHome(context, entry.source as Map<String, dynamic>);
         case 'artist':
+          if (entry.source case final Map<String, String> artist) {
+            final platform = TTPlatformSession.current;
+            if (platform == null || artist['ttPlatformScope'] != platform.libraryScope ||
+                artist['service'] != platform.serviceName) return;
+            unawaited(
+              TTArtistNavigation.open(
+                context,
+                artistName: entry.name,
+                platformArtistId: artist['id'],
+                boundAvatarUrl: artist['coverUrl'] ?? '',
+                allSongs: nasSongs,
+                onNestedPush: (page, name, {preferOpaque = false}) =>
+                    _nestedPush(context, page, routeName: name),
+              ),
+            );
+          } else {
           _openArtistFromHome(context, entry.name);
+      }
       }
     });
   }
@@ -12826,13 +14540,17 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _showHomePinnedMenu(
     BuildContext anchorContext,
     TTPinnedShortcut? shortcut,
-    Offset? globalPosition,
-  ) async {
+    Offset? globalPosition, {
+    Map<String, String>? playlist,
+  }) async {
     if (shortcut == null || !_ensureHomeInteractive()) return;
     await showTTPinnedShortcutMenu(
       context: anchorContext,
       shortcut: shortcut,
       globalPosition: globalPosition,
+      onShare: playlist != null && TTShareHelper.canSharePlaylist(playlist)
+          ? () => TTShareHelper.sharePlaylist(context, playlist)
+          : null,
     );
   }
 
@@ -12972,6 +14690,25 @@ class _HomeScreenState extends State<HomeScreen>
     }
 
     if (shortcut.isArtist) {
+      final artistId = shortcut.hint('platformArtistId');
+      if (artistId.isNotEmpty) {
+        final platform = TTPlatformSession.current;
+        if (platform == null || shortcut.service != platform.serviceName ||
+            shortcut.hint('ttPlatformScope') != platform.libraryScope) {
+          _reportPinnedShortcutUnavailable(shortcut);
+          return;
+        }
+        await TTArtistNavigation.open(
+          context,
+          artistName: shortcut.name,
+          platformArtistId: artistId,
+          boundAvatarUrl: shortcut.hint('boundAvatarUrl'),
+          allSongs: nasSongs,
+          onNestedPush: (page, name, {preferOpaque = false}) =>
+              _nestedPush(context, page, routeName: name),
+        );
+        return;
+      }
       final String artistName = shortcut.id.trim().isEmpty
           ? shortcut.name.trim()
           : shortcut.id.trim();
@@ -13079,6 +14816,7 @@ class _HomeScreenState extends State<HomeScreen>
     // 点击瞬间冻结服务身份。异步拉取歌单期间即使用户切换 Emby/Synology，
     // 迟到结果也仍携带原服务证据，GlobalHistoryManager 会据此拒绝跨端落库。
     final MusicAPI requestApi = currentAPI;
+    final shareScope = MusicAccountScope.fromApi(requestApi).stableHash;
     final String historyServiceAtTap = normalizeMusicServiceName(
       requestApi.serviceName,
     );
@@ -13160,8 +14898,18 @@ class _HomeScreenState extends State<HomeScreen>
     }
 
     if (isGlobalLikedPlaylist) {
-      final List<Map<String, String>> currentLikedSongs = this
-          ._getCurrentServiceLikedSongs();
+      final likedSongs = _HomeLikedSongs(
+        () =>
+            mounted &&
+                shareScope == MusicAccountScope.fromApi(currentAPI).stableHash
+            ? this._getCurrentServiceLikedSongs()
+            : const [],
+        Listenable.merge([
+          _libraryDataUpdateTrigger,
+          TTPlayer.instance.favoriteUpdateTrigger,
+        ]),
+      );
+      final currentLikedSongs = likedSongs.value;
       final List<String> likedCoverUrls = _collectCanonicalPlaylistCoverUrls(
         currentLikedSongs,
       );
@@ -13184,13 +14932,21 @@ class _HomeScreenState extends State<HomeScreen>
         context,
         AllSongsScreen(
           songs: currentLikedSongs,
+          liveSongs: likedSongs,
+          onRefresh: () => _refreshLikedSongs(requestApi),
           title: '已点赞的歌曲',
           playbackCollectionId: _homePlaylistCollectionId(playlist),
           globalSongs: nasSongs,
           startInBatchEdit: false,
         ),
-        routeName: 'AllSongsScreen_TT_Liked',
+        routeName: _likedRoute,
       );
+      if (_platformFavoriteRefreshPending ||
+          (_isNasSyncing && requestApi is TTPlatformSession) ||
+          DateTime.now().difference(_sessionLastLibrarySyncAt) >
+              const Duration(seconds: 30)) {
+        unawaited(_refreshLikedSongs(requestApi));
+      }
       return;
     }
 
@@ -13199,9 +14955,18 @@ class _HomeScreenState extends State<HomeScreen>
     setState(() => _loadingPlaylists.add(playlistId));
 
     try {
-      final dynamic rawSongs = await requestApi
-          .getPlaylistSongs(playlistId)
-          .timeout(const Duration(seconds: 15));
+      final request = requestApi.getPlaylistSongs(playlistId);
+      final dynamic rawSongs = await (requestApi is TTPlatformSession
+          ? request
+          : request.timeout(const Duration(seconds: 15)));
+      if (!mounted || !context.mounted) return;
+      if (_isLocalPlaybackMode ||
+          shareScope != MusicAccountScope.fromApi(currentAPI).stableHash ||
+          (requestApi is TTPlatformSession &&
+              !identical(TTPlatformSession.current, requestApi))) {
+        showTTGlobalBottomNotice(context: context, message: '账号已切换，请重新打开歌单。');
+        return;
+      }
       final List<Map<String, String>> songs = _normalizeSongList(rawSongs);
       GlobalHistoryManager.instance.addRecentCollection(
         <String, dynamic>{
@@ -13226,7 +14991,22 @@ class _HomeScreenState extends State<HomeScreen>
           title: title,
           globalSongs: nasSongs,
           playlistId: playlistId,
+          shareCollection: {
+            if (requestApi is! TTPlatformSession) 'ttAccountScope': shareScope,
+            ...playlist,
+          },
           playbackCollectionId: _homePlaylistCollectionId(playlist),
+          isPlaylistView: true,
+          allowReorder: requestApi is! TTPlatformSession,
+          allowBatchEdit:
+              requestApi is! TTPlatformSession || playlist['canEdit'] == 'true',
+          allowMissingCleanup: requestApi is! TTPlatformSession,
+          collectionAction:
+              requestApi is TTPlatformSession &&
+                  playlist['canEdit'] != 'true' &&
+                  playlist['isLikedFolder'] != 'true'
+              ? TTNetworkPlaylistSaveButton(playlist: playlist)
+              : null,
           startInBatchEdit: false,
         ),
         routeName: 'AllSongsScreen_Playlist_$playlistId',
@@ -13261,13 +15041,35 @@ class _HomeScreenState extends State<HomeScreen>
     identity,
   ]);
 
-  String _homePlaylistCollectionId(Map<String, String> playlist) =>
-      ttPlaylistPlaybackCollectionId(
+  String _homePlaylistCollectionId(Map<String, String> playlist) {
+    final platform = widget.platformAccount;
+    if (platform != null &&
+        platform.platform == TTMusicPlatform.netease &&
+        _isGlobalLikedPlaylist(playlist)) {
+      final scope = platform.libraryScope;
+      final folder = nasPlaylists
+          .where(
+            (row) =>
+                row['ttPlatformScope'] == scope &&
+                row['isLikedFolder'] == 'true',
+          )
+          .firstOrNull;
+      final id = folder?['remotePlaylistId'] ?? folder?['id'];
+      if (id != null && id.isNotEmpty) {
+        playlist = {
+          ...playlist,
+          'source': platform.serviceName,
+          'remotePlaylistId': id,
+        };
+      }
+    }
+    return ttPlaylistPlaybackCollectionId(
         playlist,
         scope: _isLocalPlaybackMode
             ? 'local'
             : GlobalHistoryManager.instance.currentScopeKey,
       );
+  }
 
   String _homeAlbumCollectionId(Map<String, dynamic> album) =>
       ttAlbumPlaybackCollectionId(
@@ -13310,9 +15112,10 @@ class _HomeScreenState extends State<HomeScreen>
             : _localLibrary.songsInFolder(folder);
       } else {
         if (playlistId.isEmpty) return;
-        final dynamic rawSongs = await requestApi
-            .getPlaylistSongs(playlistId)
-            .timeout(const Duration(seconds: 15));
+        final request = requestApi.getPlaylistSongs(playlistId);
+        final dynamic rawSongs = await (requestApi is TTPlatformSession
+            ? request
+            : request.timeout(const Duration(seconds: 15)));
         songs = _normalizeSongList(rawSongs);
       }
 
@@ -13328,6 +15131,8 @@ class _HomeScreenState extends State<HomeScreen>
       }
       if (!mounted ||
           !context.mounted ||
+          (requestApi is TTPlatformSession &&
+              !identical(requestApi, TTPlatformSession.current)) ||
           collectionId != _homePlaylistCollectionId(playlist)) {
         return;
       }
@@ -13405,16 +15210,22 @@ class _HomeScreenState extends State<HomeScreen>
         ? ''
         : coverUrls.first;
     final String title = playlist['name'] ?? playlist['title'] ?? '未知歌单';
-    final String accountName = _isLocalPlaybackMode
-        ? '本地音乐'
-        : (currentAPI.account.isNotEmpty ? currentAPI.account : 'TT Music');
-    final String subtitle = isLinkedPlaylist
-        ? LinkedPlaylistService.instance.subtitleFor(playlist)
-        : (_isLocalPlaybackMode
-              ? '${playlist['songCount'] ?? '0'} 首 · $accountName'
-              : (isGlobalLikedPlaylist
-                    ? _globalLikedPlaylistSubtitle(likedSongs.length)
-                    : '$accountName 歌单'));
+    final platform = widget.platformAccount;
+    final uncredited = platform != null &&
+        playlist['type'] == 'playlist' &&
+        playlist['ttPlatformScope'] == platform.libraryScope &&
+        playlist['isOwner'] != 'true' &&
+        ttPlaylistCreatorName(playlist).isEmpty;
+    final subtitle = playlist['source'] == 'local'
+        ? '${playlist['songCount'] ?? '0'} 首 · 本地音乐'
+        : uncredited
+        ? '${platform.platform.label} · 歌单'
+        : ttPlaylistCreatorSubtitle(
+            playlist,
+            currentUserName:
+                widget.platformAccount?.profile.name ??
+                UserProfileManager.instance.userName.value,
+          );
     Future<void> openPlaylist() => _openHomePlaylist(context, playlist);
     void showPinnedActions(BuildContext anchorContext, Offset? position) =>
         unawaited(
@@ -13422,6 +15233,7 @@ class _HomeScreenState extends State<HomeScreen>
             anchorContext,
             _playlistPinnedShortcut(playlist),
             position,
+            playlist: playlist,
           ),
         );
 
@@ -13446,53 +15258,23 @@ class _HomeScreenState extends State<HomeScreen>
       context,
       shortcut: _playlistPinnedShortcut(playlist),
       title: title,
-      child: RepaintBoundary(
-        child: TTHomeMediaHoverSurface(
-          isLight: isLight,
-          enableLongPressContextMenu: false,
-          onTap: openPlaylist,
-          onContextMenu: showPinnedActions,
-          onHoverChanged: (bool hovered) =>
-              _handleHomeArtworkHover(themeArtworkSource, hovered),
-          child: TTHomeMediaCardContent(
-            cover: TTInteractiveCoverPlayButton(
-              keepVisibleAfterPlay: keepVisibleAfterPlay,
-              collectionId: _homePlaylistCollectionId(playlist),
-              targetMode: TTInteractivePlayTargetMode.collection,
-              playlist: const [],
-              buttonSize: TTHomeMediaLayout.playButtonSize,
-              borderRadius: BorderRadius.circular(
-                isGlobalLikedPlaylist
-                    ? TTCornerRadius.thumbnail
-                    : TTHomeMediaLayout.coverRadius,
-              ),
-              enableHoverScale: false,
-              revealOnLongPressOnTouchDevice: false,
-              onCoverTap: openPlaylist,
-              onPlayTap: () => _playHomePlaylist(context, playlist),
-              child: cover,
-            ),
-            title: TTMarqueeText(
-              title,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: mainText,
-                fontSize: TTHomeMediaLayout.titleFontSize,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: TTMarqueeText(
-              subtitle,
-              style: TextStyle(
-                color: subText,
-                fontSize: TTHomeMediaLayout.subtitleFontSize,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ),
+      child: TTHomePlaylistCard(
+        collectionId: _homePlaylistCollectionId(playlist),
+        title: title,
+        subtitle: subtitle,
+        cover: cover,
+        isLight: isLight,
+        mainText: mainText,
+        subText: subText,
+        keepVisibleAfterPlay: keepVisibleAfterPlay,
+        coverRadius: isGlobalLikedPlaylist
+            ? TTCornerRadius.thumbnail
+            : TTHomeMediaLayout.coverRadius,
+        onOpen: openPlaylist,
+        onPlay: () => _playHomePlaylist(context, playlist),
+        onContextMenu: showPinnedActions,
+        onHoverChanged: (hovered) =>
+            _handleHomeArtworkHover(themeArtworkSource, hovered),
       ),
     );
   }
@@ -13590,12 +15372,22 @@ class _HomeScreenState extends State<HomeScreen>
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          subtitle: TTCoArtistLinks(
+          subtitle: ttIsSpokenPlayback(song)
+              ? ttPlaybackByline(
+                  song,
+                  actions: _playingSpokenActions(),
+                  light: isLight,
+                  color: subText,
+                  fontSize: TTHomeMediaLayout.subtitleFontSize,
+                )
+              : TTCoArtistLinks(
             text: artist,
+            song: playbackSong.isNotEmpty ? playbackSong : song,
             isLight: isLight,
             idleColor: subText,
             fontSize: TTHomeMediaLayout.subtitleFontSize,
-            onArtistTap: (selected) => _openArtistFromHome(context, selected),
+            onSongArtistTap: (selected) =>
+                _openArtistFromHome(context, selected['artist']!, seedSong: selected),
           ),
         ),
       ),
@@ -13606,95 +15398,8 @@ class _HomeScreenState extends State<HomeScreen>
     Map<String, dynamic> album, {
     required double borderRadius,
   }) {
-    String imageUrl =
-        <String>[
-              album['albumCoverUrl']?.toString() ?? '',
-              album['coverUrl']?.toString() ?? '',
-              album['coverPath']?.toString() ?? '',
-            ]
-            .firstWhere(
-              (String value) => value.trim().isNotEmpty,
-              orElse: () => '',
-            )
-            .trim();
-
-    // 兼容旧快照：顶层专辑卡可能没有封面，但内嵌歌曲仍保存了 getsongcover。
-    // 合并后的专辑优先选择任意一首有效封面，避免“重复卡去掉后仍留下灰色占位”。
-    if (imageUrl.isEmpty) {
-      for (final Map<String, String> song in _homeAlbumSongs(album)) {
-        imageUrl =
-            <String>[
-                  song['albumCoverUrl'] ?? '',
-                  song['coverUrl'] ?? '',
-                  song['coverPath'] ?? '',
-                ]
-                .firstWhere(
-                  (String value) => value.trim().isNotEmpty,
-                  orElse: () => '',
-                )
-                .trim();
-        if (imageUrl.isNotEmpty) break;
-      }
-    }
+    final String imageUrl = _resolveHomeAlbumVisualCover(album);
     return buildCover(imageUrl, borderRadius: borderRadius, isAlbum: true);
-  }
-
-  Widget _buildHomeMediaRail(
-    BuildContext context, {
-    required ScrollController controller,
-    required String storageKey,
-    required int itemCount,
-    required IndexedWidgetBuilder itemBuilder,
-    int? Function(Key)? findChildIndexCallback,
-    int subtitleMaxLines = 1,
-    bool hasTitle = true,
-    double? itemExtent,
-  }) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width =
-            itemExtent ??
-            TTHomeMediaLayout.railItemExtent(constraints.maxWidth);
-        return SizedBox(
-          height: TTHomeMediaLayout.railHeight(
-            width,
-            MediaQuery.textScalerOf(context),
-            subtitleMaxLines: subtitleMaxLines,
-            hasTitle: hasTitle,
-          ),
-          child: TTHorizontalRail(
-            controller: controller,
-            itemExtent: width,
-            coverHeight: width - TTHomeMediaLayout.cardPadding * 2,
-            builder: (controller) => ScrollConfiguration(
-              // 大屏主页卡片行改为「左右按钮 + 滚轮」导航：移除鼠标/触控板的拖拽
-              // 平移，避免与「长按卡片拖拽入库」争用同一次指针手势。触屏保留原生滑动。
-              behavior: ScrollConfiguration.of(context).copyWith(
-                dragDevices: const <PointerDeviceKind>{PointerDeviceKind.touch},
-              ),
-              child: ListView.builder(
-                controller: controller,
-                key: PageStorageKey<String>(storageKey),
-                primary: false,
-                physics: const TTScrollPhysics(),
-                itemExtent: width,
-                scrollDirection: Axis.horizontal,
-                cacheExtent: _homeHorizontalCacheExtent(context),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: TTHomeMediaLayout.horizontalPadding,
-                ),
-                addAutomaticKeepAlives: false,
-                addRepaintBoundaries: false,
-                addSemanticIndexes: true,
-                itemCount: itemCount,
-                itemBuilder: itemBuilder,
-                findChildIndexCallback: findChildIndexCallback,
-              ),
-            ),
-          ),
-        );
-      },
-    );
   }
 
   Widget _buildHomeAlbumCard(
@@ -13737,7 +15442,10 @@ class _HomeScreenState extends State<HomeScreen>
               collectionId: _homeAlbumCollectionId(album),
               playlist: albumSongs,
               index: 0,
-              enabled: albumSongs.isNotEmpty || pending,
+              enabled:
+                  albumSongs.isNotEmpty ||
+                  pending ||
+                  widget.platformAccount != null,
               targetMode: TTInteractivePlayTargetMode.collection,
               buttonSize: TTHomeMediaLayout.playButtonSize,
               borderRadius: BorderRadius.circular(
@@ -13749,6 +15457,7 @@ class _HomeScreenState extends State<HomeScreen>
               onCoverTap: () => _openAlbumFromHome(context, album),
               onPlayTap:
                   pending ||
+                      widget.platformAccount != null ||
                       (!_isLocalPlaybackMode && currentAPI is SynologyAPI)
                   ? () => _openPendingRecentAlbum(
                       context,
@@ -13773,6 +15482,7 @@ class _HomeScreenState extends State<HomeScreen>
               onTap: () => _openAlbumFromHome(context, album),
             ),
             subtitle: TTCoArtistLinks(
+              song: TTArtistCredits.albumSeed(displayArtist, albumSongs.firstOrNull),
               text: pending && albumSongs.isEmpty
                   ? (album['recentRemoteUnavailable'] == true
                         ? '暂不可用，稍后重试'
@@ -13781,7 +15491,8 @@ class _HomeScreenState extends State<HomeScreen>
               isLight: isLight,
               idleColor: subText,
               fontSize: TTHomeMediaLayout.subtitleFontSize,
-              onArtistTap: (selected) => _openArtistFromHome(context, selected),
+              onSongArtistTap: (selected) =>
+                  _openArtistFromHome(context, selected['artist']!, seedSong: selected),
             ),
           ),
         ),
@@ -13801,8 +15512,7 @@ class _HomeScreenState extends State<HomeScreen>
       for (int index = 0; index < albums.length; index++)
         _homeAlbumStableKey(albums[index]): index,
     };
-    return _buildHomeMediaRail(
-      context,
+    return TTHomeMediaRail(
       controller: _homePopularAlbumsRailController,
       storageKey: 'home-popular-albums-rail',
       itemExtent: itemExtent,
@@ -14313,6 +16023,7 @@ class _TTHomeLinkedPlaylistScreenState
           .toList(growable: false),
       title: _title,
       globalSongs: _library,
+      shareCollection: widget.playlist,
       isPlaylistView: true,
       collectionTypeLabel: _sourceLabel,
       collectionAction: TTNetworkPlaylistLibrary.supports(widget.playlist)

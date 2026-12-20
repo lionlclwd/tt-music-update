@@ -19,6 +19,8 @@ import 'package:window_manager/window_manager.dart';
 
 import 'app_logger.dart';
 import 'tt_desktop_lyrics_channel.dart';
+import 'tt_playback_theme.dart';
+import 'tt_audio_spectrum.dart';
 import 'tt_desktop_lyrics_lifecycle.dart';
 import 'tt_desktop_lyrics_prefs.dart';
 import 'tt_desktop_lyrics_source.dart';
@@ -111,6 +113,7 @@ class TTDesktopLyricsHost {
     _initialized = true;
     await TTDesktopLyricsPreferences.instance.load(prefs: prefs);
     TTDesktopLyricsPreferences.instance.config.addListener(_onConfigChanged);
+    TTPlaybackThemeStore.instance.addListener(_sendFoliaTheme);
 
     if (!isSupportedPlatform) {
       status.value = const TTDesktopLyricsRuntimeStatus(
@@ -160,10 +163,33 @@ class TTDesktopLyricsHost {
   /// 数据源产出的裸内容加上 socket 信封。
   ///
   /// 卫星侧按 `frame[kind]` 取内容，所以键名必须与 type 一致。
-  void _emit(String kind, Map<String, Object?> payload) =>
-      _channel?.send(kind, <String, Object?>{kind: payload});
+  TTAudioSpectrumController? _foliaSpectrum;
+  bool _foliaPlaying = false;
+  void _emit(String kind, Map<String, Object?> payload) {
+    if (kind == TTDesktopLyricsFrame.clock) {
+      _foliaPlaying = payload['y'] == true;
+      _syncFoliaSpectrum();
+    }
+    _channel?.send(kind, <String, Object?>{kind: payload});
+  }
+
+  void _syncFoliaSpectrum() {
+    final active = _channel != null && _foliaPlaying && config.value.enabled &&
+      config.value.layer == TTDesktopLyricsLayer.wallpaper &&
+      TTPlaybackThemeStore.instance.value.active?.usesSpectrum == true &&
+      TTPlaybackThemeStore.instance.value.active?.motion == true;
+    if (active) {
+      (_foliaSpectrum ??= TTAudioSpectrumController()..addListener(_sendFoliaBands)).setActive(true);
+    } else { _foliaSpectrum?.setActive(false); }
+  }
+
+  void _sendFoliaBands() {
+    final spectrum = _foliaSpectrum;
+    if (spectrum != null && spectrum.isActive) _channel?.send('foliaBands', {'bands': spectrum.bands});
+  }
 
   void _onConfigChanged() {
+    _syncFoliaSpectrum();
     if (!isSupportedPlatform || _shuttingDown) return;
     final TTDesktopLyricsConfig config =
         TTDesktopLyricsPreferences.instance.config.value;
@@ -181,6 +207,13 @@ class TTDesktopLyricsHost {
     // 已经在跑：把新配置推给卫星即可。这是设置页实时预览的通路。
     _channel?.send(TTDesktopLyricsFrame.config, <String, Object?>{
       'config': config.toJson(),
+    });
+  }
+
+  void _sendFoliaTheme() {
+    _syncFoliaSpectrum();
+    _channel?.send('foliaTheme', {
+    'theme': TTPlaybackThemeStore.instance.value.active?.toJson(),
     });
   }
 
@@ -211,6 +244,7 @@ class TTDesktopLyricsHost {
         return;
       }
       _channel = channel;
+      await TTPlaybackThemeStore.instance.load();
       _inbound = channel.inbound.listen(_onInboundFrame);
       await _spawnSatellite();
       if (_shuttingDown) {
@@ -346,6 +380,9 @@ class TTDesktopLyricsHost {
 
     final TTDesktopLyricsHostChannel? channel = _channel;
     _channel = null;
+    _foliaPlaying = false;
+    _foliaSpectrum?.dispose();
+    _foliaSpectrum = null;
     final StreamSubscription<Map<String, Object?>>? inbound = _inbound;
     _inbound = null;
     await inbound?.cancel();
@@ -406,6 +443,7 @@ class TTDesktopLyricsHost {
     }
     _shuttingDown = true;
     TTDesktopLyricsPreferences.instance.config.removeListener(_onConfigChanged);
+    TTPlaybackThemeStore.instance.removeListener(_sendFoliaTheme);
     await TTDesktopLyricsPreferences.instance.flush();
 
     final Future<void>? startTask = _startTask;
@@ -422,6 +460,7 @@ class TTDesktopLyricsHost {
   void _onInboundFrame(Map<String, Object?> frame) {
     switch (frame['type']) {
       case TTDesktopLyricsFrame.hello:
+        _sendFoliaTheme();
         // 握手完成：把当前全部状态一次性推给新卫星，让它第一帧就是正确画面。
         _channel?.send(TTDesktopLyricsFrame.config, <String, Object?>{
           'config': TTDesktopLyricsPreferences.instance.config.value.toJson(),

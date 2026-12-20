@@ -26,7 +26,6 @@ import 'tt_playback_theme.dart';
 import 'tt_player.dart'
     show LyricLine, LyricWord, TTPlayer, ttCleanLyricAuxiliaryText;
 import 'tt_word_synced_lyrics.dart';
-import 'tt_concert_mode_integration.dart';
 
 double _seconds(Duration time) => time.inMicroseconds / 1e6;
 
@@ -135,9 +134,6 @@ class _BuiltinState extends State<TTFoliaBuiltinStage>
   static Future<WebViewEnvironment>? _environment;
   static bool _stadiumEntered = false;
 
-  // 演唱会模式集成
-  late TTConcertModeIntegration _concertIntegration;
-  Timer? _concertUpdateTimer;
   static Future<WebViewEnvironment> _openEnvironment() async {
     if ((await WebViewEnvironment.getAvailableVersion())?.isNotEmpty != true) {
       throw StateError('WebView2 unavailable');
@@ -179,31 +175,6 @@ class _BuiltinState extends State<TTFoliaBuiltinStage>
   final concertOwner = Object();
   TTMvLyricArtwork? concertArtwork;
   ValueListenable<double>? concertVolume;
-
-  void _initConcertMode() {
-    _concertIntegration = TTConcertModeIntegration();
-
-    // 定期更新演唱会模式的播放状态（从 widget 参数读取）
-    _concertUpdateTimer = Timer.periodic(Duration(milliseconds: 100), (_) {
-      if (_concertIntegration.enabled) {
-        _concertIntegration.updatePlaybackState(
-          currentTime: widget.clock.value,
-          duration: widget.duration,
-          isPlaying: widget.playing,
-        );
-
-        // 更新主题配色
-        if (widget.artworkSeed != null) {
-          _concertIntegration.updateThemeColor(widget.artworkSeed!);
-        }
-      }
-    });
-  }
-
-  void _disposeConcertMode() {
-    _concertUpdateTimer?.cancel();
-    _concertIntegration.dispose();
-  }
 
   void bindConcertVolume() {
     final next = widget.theme.preset.stadiumLive && acceptsListener
@@ -377,10 +348,6 @@ class _BuiltinState extends State<TTFoliaBuiltinStage>
     unawaited(open());
     if (_usesCover(widget.theme.preset)) unawaited(loadCover());
 
-    // 🎭 演唱会模式集成 - 初始化
-    if (widget.theme.preset.concertStage) {
-      _initConcertMode();
-    }
   }
 
   void fontChanged() {
@@ -870,11 +837,6 @@ class _BuiltinState extends State<TTFoliaBuiltinStage>
 
   @override
   void dispose() {
-    // 🎭 演唱会模式集成 - 清理
-    if (widget.theme.preset.concertStage) {
-      _disposeConcertMode();
-    }
-
     generation++;
     coverGeneration++;
     timeout?.cancel();

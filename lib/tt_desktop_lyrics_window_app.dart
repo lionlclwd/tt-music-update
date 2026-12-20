@@ -1,3 +1,4 @@
+import 'tt_dj_visuals.dart';
 import 'tt_icons.dart';
 import 'package:flutter/gestures.dart';
 // ============================================================================
@@ -52,6 +53,8 @@ import 'tt_typography_theme.dart';
 import 'tt_app_typography.dart';
 import 'tt_desktop_lyrics_channel.dart';
 import 'tt_desktop_lyrics_clock.dart';
+import 'tt_playback_theme.dart';
+import 'tt_folia_desktop_stage.dart';
 import 'tt_desktop_lyrics_lifecycle.dart';
 import 'tt_desktop_lyrics_metrics.dart';
 import 'tt_desktop_lyrics_prefs.dart';
@@ -104,12 +107,7 @@ Future<bool> ttTryBootDesktopLyricsSatellite(List<String> arguments) async {
     ),
   );
 
-  final Size bootMinimum = boot.adaptiveSizing
-      ? TTDesktopLyricsMetrics.minWindowSize(boot)
-      : const Size(
-          TTDesktopLyricsMetrics.absoluteMinWidth,
-          TTDesktopLyricsMetrics.absoluteMinHeight,
-        );
+  final Size bootMinimum = TTDesktopLyricsMetrics.minWindowSize(boot);
 
   final WindowOptions options = WindowOptions(
     size: Size(boot.geometry.width, boot.geometry.height),
@@ -302,6 +300,10 @@ class _TTDesktopLyricsSatelliteShellState
     extends State<_TTDesktopLyricsSatelliteShell>
     with WindowListener {
   late TTDesktopLyricsConfig _config;
+  TTPlaybackTheme? _foliaTheme;
+  final _foliaBands = List<double>.filled(64, 0);
+  bool _foliaAttached = false;
+  bool get _foliaWallpaper => Platform.isWindows && _foliaTheme != null && _config.layer == TTDesktopLyricsLayer.wallpaper;
   late final TTDesktopLyricsClientChannel _channel;
   final TTDesktopLyricsClock _clock = TTDesktopLyricsClock();
 
@@ -316,6 +318,8 @@ class _TTDesktopLyricsSatelliteShellState
   /// 工具栏常驻、整窗压一层暗底，鼠标移开也不收回去。
   bool _selected = false;
   bool _playing = false;
+  bool _djEnabled = false;
+  TTDjEdgeStatus _djTransition = TTDjEdgeStatus.off;
   int _hwnd = 0;
   Timer? _geometryDebounce;
   Timer? _hoverSyncTimer;
@@ -532,6 +536,24 @@ class _TTDesktopLyricsSatelliteShellState
 
   void _onFrame(Map<String, Object?> frame) {
     switch (frame['type']) {
+      case 'foliaBands':
+        final samples = frame['bands'];
+        if (samples is List && samples.length == _foliaBands.length) {
+          for (var index = 0; index < samples.length; index++) {
+            final value = samples[index];
+            _foliaBands[index] = value is num && value.isFinite ? value.toDouble().clamp(0, 1) : 0;
+          }
+        }
+      case 'foliaTheme':
+        final theme = TTPlaybackTheme.fromWire(frame['theme']);
+        final wasWallpaper = _foliaWallpaper;
+        setState(() => _foliaTheme = theme);
+        if (wasWallpaper != _foliaWallpaper) {
+          _geometryDebounce?.cancel();
+          _interactiveWindowOp = false;
+          _appliedBounds = null;
+          _applyWindowState(previous: null).ignore();
+        }
       case kTTDesktopLyricsTypographyFrame:
         final Object? typography = frame[kTTDesktopLyricsTypographyFrame];
         if (typography is Map && typography['fontFamily'] is String) {
@@ -597,8 +619,19 @@ class _TTDesktopLyricsSatelliteShellState
         // 只有播放状态**翻转**时才 setState。时钟帧每 100ms 一发，无条件 setState
         // 会让整棵树每 100ms 重建一次，白白抵消掉「只重绘一个 CustomPaint」的
         // 全部收益。
-        if (sample.playing != _playing) {
-          setState(() => _playing = sample.playing);
+        final transition = !sample.djTransition
+            ? TTDjEdgeStatus.off
+            : sample.djTransitionRunning
+            ? TTDjEdgeStatus.running
+            : TTDjEdgeStatus.paused;
+        if (sample.playing != _playing ||
+            sample.djEnabled != _djEnabled ||
+            transition != _djTransition) {
+          setState(() {
+            _playing = sample.playing;
+            _djEnabled = sample.djEnabled;
+            _djTransition = transition;
+          });
         }
 
       case TTDesktopLyricsFrame.shutdown:
@@ -768,7 +801,7 @@ class _TTDesktopLyricsSatelliteShellState
       // 尺寸约束必须在几何之前下发：先把可拖范围夹好，再摆位置，才不会出现
       // 「先摆到超限尺寸、下一次交互又被系统拽回来」的两段跳。队列保证了这个
       // 先后关系，不需要在这里再等几何。
-      if (previous == null || config.sizingDiffersFrom(previous)) {
+      if (previous == null || previous.layer != config.layer || config.sizingDiffersFrom(previous)) {
         await _applySizeConstraints();
       }
     } catch (error) {
@@ -787,6 +820,10 @@ class _TTDesktopLyricsSatelliteShellState
   /// - 最小宽度 = **当前字号**下约 6.4 个全角字的宽度，防止拖成又高又窄导致每行
   ///   都是省略号。
   Future<void> _applySizeConstraints() async {
+    if (_foliaWallpaper && _foliaAttached) {
+      final monitor = TTDesktopLyricsWin32.workAreaFor(_configuredBounds, devicePixelRatio: _devicePixelRatio, fullMonitor: true);
+      if (monitor != null) { await windowManager.setMinimumSize(const Size(1, 1)); await windowManager.setMaximumSize(monitor.size); return; }
+    }
     final Size minimum;
     if (_config.adaptiveSizing) {
       minimum = Size(
@@ -797,10 +834,7 @@ class _TTDesktopLyricsSatelliteShellState
         ),
       );
     } else {
-      minimum = const Size(
-        TTDesktopLyricsMetrics.absoluteMinWidth,
-        TTDesktopLyricsMetrics.absoluteMinHeight,
-      );
+      minimum = TTDesktopLyricsMetrics.minWindowSize(_config);
     }
     final Rect? workArea = _workAreaFor(_configuredBounds);
     final Size maximum = TTDesktopLyricsMetrics.maxWindowSize(
@@ -823,6 +857,10 @@ class _TTDesktopLyricsSatelliteShellState
   /// 决定了唯一的目标矩形，因此本函数是幂等的纯映射，重复执行、乱序执行都得到同一
   /// 个结果。必须在 [_serializeWindowWork] 的临界区里调用。
   Future<void> _reconcileGeometry() async {
+    if (_foliaWallpaper && TTDesktopLyricsWin32.isAttachedToWallpaperLayer(_hwnd)) {
+      final monitor = TTDesktopLyricsWin32.workAreaFor(_configuredBounds, devicePixelRatio: _devicePixelRatio, fullMonitor: true);
+      if (monitor != null) { await _applyBounds(monitor); return; }
+    }
     if (_interactiveWindowOp) {
       // 用户手正按在边框上。记账，松手后补做。
       _geometryDirty = true;
@@ -861,6 +899,18 @@ class _TTDesktopLyricsSatelliteShellState
         anchor: _anchor,
         workArea: workArea,
       );
+    } else {
+      final double minHeight = TTDesktopLyricsMetrics.minWindowSize(
+        _config,
+      ).height;
+      if (target.height < minHeight) {
+        target = TTDesktopLyricsMetrics.resizeWithAnchor(
+          current: target,
+          target: Size(target.width, minHeight),
+          anchor: _anchor,
+          workArea: _workAreaFor(target),
+        );
+      }
     }
 
     await _applyBounds(target);
@@ -1053,6 +1103,7 @@ class _TTDesktopLyricsSatelliteShellState
   }
 
   Future<void> _applyLayer(TTDesktopLyricsLayer layer) async {
+    if (layer != TTDesktopLyricsLayer.wallpaper) _foliaAttached = false;
     // 壁纸层的挂载 / 脱离会改变窗口矩形的坐标语义（屏幕坐标 ⇄ WorkerW 客户区
     // 坐标），去重缓存必须失效，否则切层之后第一次 setBounds 会被当成重复调用
     // 跳过，窗口就停在错误的位置上。
@@ -1081,6 +1132,7 @@ class _TTDesktopLyricsSatelliteShellState
         final bool attached = TTDesktopLyricsWin32.attachToWallpaperLayer(
           _hwnd,
         );
+        if (mounted && attached != _foliaAttached) setState(() => _foliaAttached = attached);
         if (attached) {
           await windowManager.setAlwaysOnTop(false);
           await windowManager.setAlwaysOnBottom(false);
@@ -1130,6 +1182,7 @@ class _TTDesktopLyricsSatelliteShellState
   void onWindowMoved() => _endInteractiveWindowOp(resized: false);
 
   void _beginInteractiveWindowOp() {
+    if (_foliaWallpaper && _foliaAttached) return;
     _interactiveWindowOp = true;
     // 看门狗：正常情况下 WM_EXITSIZEMOVE 一定会来（按 Esc 取消拖动也会来），
     // 但如果某个平台漏派发结束事件，没有这道兜底联动就永久卡在「让路」状态，
@@ -1141,6 +1194,7 @@ class _TTDesktopLyricsSatelliteShellState
   }
 
   void _endInteractiveWindowOp({required bool resized}) {
+    if (_foliaWallpaper && _foliaAttached) return;
     _interactiveWatchdog?.cancel();
     _interactiveWatchdog = null;
     _interactiveWindowOp = false;
@@ -1166,6 +1220,7 @@ class _TTDesktopLyricsSatelliteShellState
   ///
   /// 必须在 [_serializeWindowWork] 的临界区里调用。
   Future<void> _settleWindowGeometry() async {
+    if (_foliaWallpaper && _foliaAttached) return;
     if (!mounted || _interactiveWindowOp) return;
     final bool bake = _bakePending;
     _bakePending = false;
@@ -1316,6 +1371,10 @@ class _TTDesktopLyricsSatelliteShellState
   @override
   Widget build(BuildContext context) {
     final bool interactive = !_config.locked;
+    if (_foliaWallpaper && _foliaAttached) {
+      return Material(color: Colors.transparent, child: _lyricsHidden ? const SizedBox.expand() : TTFoliaDesktopStage(
+        theme: _foliaTheme!, document: _document, track: _track, clock: _clock, config: _config, playing: _playing, bands: _foliaBands));
+    }
     return Scaffold(
       backgroundColor: const Color(0x00000000),
       body: MouseRegion(
@@ -1325,16 +1384,22 @@ class _TTDesktopLyricsSatelliteShellState
         onExit: (_) {
           if (_hovered) setState(() => _hovered = false);
         },
-        child: Stack(
-          fit: StackFit.expand,
-          children: <Widget>[
-            TTDesktopLyricsView(
-              config: _config,
-              document: _document,
-              track: _track,
-              positionMs: _clock,
-              playing: _playing,
-            ),
+        child: TTDesktopLyricsWindowFrame(
+          lyrics: TTDesktopLyricsView(
+            config: _config,
+            document: _document,
+            track: _track,
+            positionMs: _clock,
+            playing: _playing,
+          ),
+          controls: _config.locked
+              ? _buildUnlockButton()
+              : _config.showToolbar ? _buildToolbar() : null,
+          controlsVisible: _chromeVisible,
+          resizeHandles: interactive && _chromeVisible
+              ? _buildResizeHandles()
+              : const [],
+          interactionLayers: <Widget>[
             // 选中时压一层暗底。歌词压在任意壁纸上，只把图标点亮并不够 ——
             // 亮壁纸下白色图标会糊掉；暗底同时给出「这块被选中了」的范围感。
             // 画在歌词之上、控制层之下，所以它既压暗歌词也压暗壁纸，但不会
@@ -1391,7 +1456,6 @@ class _TTDesktopLyricsSatelliteShellState
                       _sendCommand(TTDesktopLyricsCommand.showMainWindow),
                 ),
               ),
-            ..._buildHoverChrome(),
           ],
         ),
       ),
@@ -1400,59 +1464,12 @@ class _TTDesktopLyricsSatelliteShellState
 
   void _toggleSelected() => setState(() => _selected = !_selected);
 
-  List<Widget> _buildHoverChrome() {
-    final List<Widget> chrome = <Widget>[];
-    if (_config.locked) {
-      // 锁定态只保留悬浮时可见的解锁入口，仍沿用顶部统一控制条，
-      // 避免入口在不同状态下跳到窗口另一端。
-      chrome.add(_buildTopControlBar(child: _buildUnlockButton()));
-      return chrome;
-    }
-
-    if (_config.showToolbar) {
-      // 面板始终挂载，只在显示时做透明度与位移动画。这样鼠标快速进出
-      // 或从歌词移到控制条时不会销毁/重建整条工具栏，命中区域也更稳定。
-      chrome.add(_buildTopControlBar(child: _buildToolbar()));
-    }
-    if (_chromeVisible) chrome.addAll(_buildResizeHandles());
-    return chrome;
-  }
-
   /// 控制条是否可见。悬停是「路过时预览」，选中是「留在这儿」。
   bool get _chromeVisible => _hovered || _selected;
 
   /// 歌词此刻是否被「暂停时隐藏」隐掉了。与 [TTDesktopLyricsView] 里的同名判据
   /// 一致，两处必须同源，否则会出现「歌词没了但暗底还在」。
   bool get _lyricsHidden => _config.hideWhenPaused && !_playing;
-
-  /// 顶部控制条。
-  ///
-  /// 没有面板底衬：桌面歌词整体是「浮在壁纸上的文字」，再叠一块深灰圆角板会
-  /// 把窗口边界画出来，反而破坏悬浮感。图标自身的描边阴影 + 选中态的整窗暗底
-  /// 已经足够保证在任意壁纸上的可读性。
-  Widget _buildTopControlBar({required Widget child}) {
-    final bool visible = _chromeVisible;
-    return Positioned(
-      left: 8,
-      right: 8,
-      top: 4,
-      height: TTDesktopLyricsToolbar.buttonExtent + 4,
-      child: IgnorePointer(
-        ignoring: !visible,
-        child: AnimatedSlide(
-          offset: visible ? Offset.zero : const Offset(0, -0.22),
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          child: AnimatedOpacity(
-            opacity: visible ? 1.0 : 0.0,
-            duration: const Duration(milliseconds: 150),
-            curve: Curves.easeOut,
-            child: Align(alignment: Alignment.center, child: child),
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _buildUnlockButton() {
     return TTDesktopLyricsIconButton(
@@ -1466,6 +1483,8 @@ class _TTDesktopLyricsSatelliteShellState
   Widget _buildToolbar() {
     return TTDesktopLyricsToolbar(
       playing: _playing,
+      djEnabled: _djEnabled,
+      transitionStatus: _djTransition,
       offsetMs: _config.offsetMs,
       offsetLimitMs: TTDesktopLyricsConfig.offsetMsLimit,
       onOpenPlayer: () => _sendCommand(TTDesktopLyricsCommand.showMainWindow),

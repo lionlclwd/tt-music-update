@@ -11,7 +11,6 @@ import 'package:flutter/foundation.dart';
 
 import 'tt_concert_seat_selection.dart';
 import 'tt_concert_acoustics_enhanced.dart';
-import 'tt_concert_seat_field.dart';
 
 /// 演唱会 3D 场景配置
 class TTConcertSceneConfig {
@@ -108,7 +107,7 @@ class TTConcertSceneManager extends ChangeNotifier {
   late TTConcertSceneConfig _config;
 
   // 场景状态
-  TTConcertSeatSelection.Seat? _selectedSeat;
+  TTConcertSeat? _selectedSeat;
   late TTConcertAcousticsEnhanced _acoustics;
   Color? _sceneThemeColor;
   double _musicIntensity = 0; // 0-1，根据音频频谱
@@ -126,7 +125,7 @@ class TTConcertSceneManager extends ChangeNotifier {
 
   TTConcertSceneManager({
     required this.initialConfig,
-    TTConcertSeatSelection.Seat? initialSeat,
+    TTConcertSeat? initialSeat,
   }) {
     _config = initialConfig;
     _selectedSeat = initialSeat;
